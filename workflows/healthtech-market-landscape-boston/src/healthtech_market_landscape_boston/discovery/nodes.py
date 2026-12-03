@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
+import textwrap
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -26,14 +27,14 @@ from ..models import (
     ReviewItem,
 )
 from .sources import SOURCES, ReportSource
-from .state import DiscoveryState
+from .state import DiscoveryState, VCTask
 from .vc_firms import VCFirm
 
 CACHE_DIR = "cache/extract"  # under the storage root
 VC_SNAPSHOT_DIR = "snapshots/vc"  # under the storage root
 VC_ARCHETYPE = "unclassified"
 VC_FETCH_TIMEOUT_S = 240  # long lists with clicking or scrolling take a minute or more
-# The VC nodes run in parallel and each fetch starts a browser: cap how many run at once.
+# scrape_vc tasks run in parallel and each fetch starts a browser: cap how many run at once.
 _browsers = threading.BoundedSemaphore(4)
 
 Node = Callable[[DiscoveryState, Runtime[Context]], dict[str, Any]]
@@ -107,103 +108,113 @@ def make_extract_node(source: ReportSource) -> Node:
     return extract
 
 
-def make_scrape_vc_node(firm: VCFirm) -> Node:
-    """Node: each of ``firm``'s pages -> snapshot -> portfolio companies via the LLM.
+def make_scrape_vc_node(
+    firms: Sequence[VCFirm],
+) -> Callable[[VCTask, Runtime[Context]], dict[str, Any]]:
+    """Node ``scrape_vc``. The graph sends it one task per firm, run in parallel; each task takes
+    one firm's pages -> snapshots -> portfolio companies via the LLM.
 
     A snapshot from the same run date is reused instead of fetching the page again, and the
     extraction is cached, so a rerun on the same day makes no fetches and no API calls.
-    Multi-sector firms keep only health companies. If a page fails to load, or the pages list no
-    companies, the firm is logged in ``errors`` and contributes no rows, so its companies are not
-    marked missing.
+    Multi-sector firms keep only health companies. If a page fails to load, the pages list no
+    companies, or anything else fails for a firm (such as an LLM error), the firm is logged in
+    ``errors`` and contributes no rows, so its companies are not marked missing; the other firms'
+    tasks carry on.
     """
+    by_slug = {firm.slug: firm for firm in firms}
+
+    def scrape_vc(task: VCTask, runtime: Runtime[Context]) -> dict[str, Any]:
+        firm = by_slug[task["firm"]]
+        try:
+            return _scrape_firm(firm, get_context(runtime))
+        except Exception as exc:  # one firm's failure must not cancel the other firms' tasks
+            return {"errors": [f"{firm.source_id}: {type(exc).__name__}: {exc}"]}
+
+    return scrape_vc
+
+
+def _scrape_firm(firm: VCFirm, context: Context) -> dict[str, Any]:
+    """One ``scrape_vc`` task: see ``make_scrape_vc_node``."""
     instructions = vc_instructions(firm)
     firm_domains = {normalize_domain(url) for url in firm.urls}
+    snapshots: list[str] = []
+    rows: list[ExtractedVC] = []
+    review: list[ReviewItem] = []
+    seen: set[str] = set()
+    found = 0  # companies on the pages, before the health filter
 
-    def scrape(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
-        context = get_context(runtime)
-        snapshots: list[str] = []
-        rows: list[ExtractedVC] = []
-        review: list[ReviewItem] = []
-        seen: set[str] = set()
-        found = 0  # companies on the pages, before the health filter
-
-        for n, url in enumerate(firm.urls, start=1):
-            path = f"{VC_SNAPSHOT_DIR}/{firm.slug}-{n}_{context.run_date.isoformat()}.md"
-            if context.storage.exists(path):
-                text = context.storage.read_text(path)
-            else:
-                request = FetchRequest(
-                    url=url,
-                    formats=("markdown",),
-                    actions=firm.scraper_actions,
-                    timeout_s=VC_FETCH_TIMEOUT_S,
-                )
-                try:
-                    with _browsers:
-                        fetched = context.scraper.fetch_sync(url, request)
-                except AllBackendsFailed as exc:
-                    return {
-                        "vc_snapshots": {firm.source_id: snapshots},
-                        "review_queue": review,
-                        "errors": [f"{firm.source_id}: {exc}"],
-                    }
-                text = clean_portfolio_markdown(fetched.markdown or "")
-                context.storage.write_text(path, text)
-            snapshots.append(path)
-
-            result = extract_rows(
-                text,
-                PortfolioCompanyRow,
-                context.llm,
-                instructions,
-                cache_dir=_local_cache_dir(context.storage_root),
+    for n, url in enumerate(firm.urls, start=1):
+        path = f"{VC_SNAPSHOT_DIR}/{firm.slug}-{n}_{context.run_date.isoformat()}.md"
+        if context.storage.exists(path):
+            text = context.storage.read_text(path)
+        else:
+            request = FetchRequest(
+                url=url,
+                formats=("markdown",),
+                actions=firm.scraper_actions,
+                timeout_s=VC_FETCH_TIMEOUT_S,
             )
-            review.extend(
-                ReviewItem(
+            try:
+                with _browsers:
+                    fetched = context.scraper.fetch_sync(url, request)
+            except AllBackendsFailed as exc:
+                return {
+                    "vc_snapshots": {firm.source_id: snapshots},
+                    "review_queue": review,
+                    "errors": [f"{firm.source_id}: {exc}"],
+                }
+            text = clean_portfolio_markdown(fetched.markdown or "")
+            context.storage.write_text(path, text)
+        snapshots.append(path)
+
+        result = extract_rows(
+            split_long_lines(text, firm.chunk_chars),
+            PortfolioCompanyRow,
+            context.llm,
+            instructions,
+            max_chunk_chars=firm.chunk_chars,
+            cache_dir=_local_cache_dir(context.storage_root),
+        )
+        review.extend(
+            ReviewItem(
+                source_file=path,
+                item=i,
+                kind=rejected.kind,
+                reason=rejected.reason,
+                raw=rejected.raw,
+                extraction_confidence=rejected.extraction_confidence,
+            )
+            for i, rejected in enumerate(result.rejected, start=1)
+        )
+        for extracted in result.rows:
+            found += 1
+            row = extracted.row
+            if firm.focus == "multi_sector" and not row.is_health:
+                continue
+            domain = normalize_domain(row.website)
+            if domain in firm_domains:  # a link to the firm's own profile page
+                row = row.model_copy(update={"website": ""})
+                domain = ""
+            key = domain or f"name:{normalize_name(row.name)}"
+            if key in seen:  # the same company twice, e.g. featured and in the list
+                continue
+            seen.add(key)
+            rows.append(
+                ExtractedVC(
+                    **row.model_dump(),
+                    firm=firm.firm_name,
+                    key=key,
+                    domain=domain,
                     source_file=path,
-                    item=i,
-                    kind=rejected.kind,
-                    reason=rejected.reason,
-                    raw=rejected.raw,
-                    extraction_confidence=rejected.extraction_confidence,
+                    extraction_confidence=extracted.extraction_confidence,
+                    extraction_notes=extracted.extraction_notes,
                 )
-                for i, rejected in enumerate(result.rejected, start=1)
             )
-            for extracted in result.rows:
-                found += 1
-                row = extracted.row
-                if firm.focus == "multi_sector" and not row.is_health:
-                    continue
-                domain = normalize_domain(row.website)
-                if domain in firm_domains:  # a link to the firm's own profile page
-                    row = row.model_copy(update={"website": ""})
-                    domain = ""
-                key = domain or f"name:{normalize_name(row.name)}"
-                if key in seen:  # the same company twice, e.g. featured and in the list
-                    continue
-                seen.add(key)
-                rows.append(
-                    ExtractedVC(
-                        **row.model_dump(),
-                        firm=firm.firm_name,
-                        key=key,
-                        domain=domain,
-                        source_file=path,
-                        extraction_confidence=extracted.extraction_confidence,
-                        extraction_notes=extracted.extraction_notes,
-                    )
-                )
 
-        update: dict[str, Any] = {
-            "vc_snapshots": {firm.source_id: snapshots},
-            "review_queue": review,
-        }
-        if not found:
-            return {**update, "errors": [f"{firm.source_id}: no companies found"]}
-        return {**update, "vc_extracted": {firm.source_id: rows}}
-
-    scrape.__name__ = firm.node
-    return scrape
+    update: dict[str, Any] = {"vc_snapshots": {firm.source_id: snapshots}, "review_queue": review}
+    if not found:
+        return {**update, "errors": [f"{firm.source_id}: no companies found"]}
+    return {**update, "vc_extracted": {firm.source_id: rows}}
 
 
 def vc_instructions(firm: VCFirm) -> str:
@@ -279,8 +290,10 @@ def export(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
     """Write each source's rows, the companies table and the review queue.
 
     Companies keep their ``first_seen``. A company found this run is ``new`` on the day it was
-    first seen and ``active`` after; one not found is ``missing`` (never deleted), unless all of
-    its sources failed this run.
+    first seen and ``active`` after; one not found is ``missing`` (never deleted), but only when
+    every one of its sources ran this run. If any of them failed, the company may simply not have
+    matched (a name-only row only merges by name when another source has its website), so it
+    keeps its status.
     """
     context = get_context(runtime)
     db, today = context.db, context.run_date
@@ -312,7 +325,7 @@ def export(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
     missing = [
         old.model_copy(update={"status": "missing"})
         for key, old in previous.items()
-        if key not in found and set(old.sources) & ran
+        if key not in found and set(old.sources) <= ran
     ]
     result = db.upsert(COMPANIES_TABLE, rows + missing)
     return {
@@ -328,6 +341,22 @@ def clean_portfolio_markdown(markdown: str) -> str:
     text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
     text = re.sub(r"[ \t]+\n", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def split_long_lines(text: str, max_chars: int) -> str:
+    """Break lines longer than ``max_chars``: between adjacent Markdown links first, then at
+    spaces. Extraction splits text into chunks only between lines, so one huge line (a whole
+    list rendered on one line) would otherwise go to the LLM as a single chunk."""
+    lines: list[str] = []
+    for line in text.split("\n"):
+        if len(line) <= max_chars:
+            lines.append(line)
+            continue
+        for piece in re.sub(r"\)\s*\[", ")\n[", line).split("\n"):
+            lines.extend(
+                textwrap.wrap(piece, max_chars, break_long_words=False, break_on_hyphens=False)
+            )
+    return "\n".join(lines)
 
 
 def normalize_domain(url: str) -> str:

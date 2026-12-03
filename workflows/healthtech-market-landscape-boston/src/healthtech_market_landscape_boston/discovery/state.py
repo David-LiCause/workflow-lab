@@ -10,6 +10,12 @@ def merge_dicts(left: dict | None, right: dict | None) -> dict:
     return {**(left or {}), **(right or {})}
 
 
+class VCTask(TypedDict):
+    """Input of one ``scrape_vc`` task, sent from START once per firm."""
+
+    firm: str  # VCFirm.slug
+
+
 class DiscoveryState(TypedDict, total=False):
     # Source nodes run in parallel, so everything they write has a reducer that combines.
     report_paths: Annotated[dict[str, str], merge_dicts]  # source name -> report used

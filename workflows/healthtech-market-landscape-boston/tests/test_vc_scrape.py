@@ -1,4 +1,4 @@
-"""The scrape_vc_<firm> nodes, end to end through merge and export, with a fake scraper and LLM."""
+"""The scrape_vc node (one task per firm), through merge and export, with a fake scraper and LLM."""
 
 import json
 from datetime import date
@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from healthtech_market_landscape_boston import context as context_module
 from healthtech_market_landscape_boston.context import Context
 from healthtech_market_landscape_boston.discovery.graph import build_graph
+from healthtech_market_landscape_boston.discovery.nodes import split_long_lines
 from healthtech_market_landscape_boston.discovery.sources import SOURCES
 from healthtech_market_landscape_boston.discovery.vc_firms import VCFirm
 from healthtech_market_landscape_boston.models import (
@@ -105,6 +106,8 @@ class FakeLLM:
             rows = [raw(INCUMBENT)] if "incumbents" in user else []
         else:
             rows = next(r for marker, r in self.replies.items() if marker in user)
+        if isinstance(rows, Exception):
+            raise rows
         return schema.model_validate({"rows": rows})
 
 
@@ -236,6 +239,39 @@ def test_failed_page_is_an_error_and_firm_keeps_its_companies(tmp_path, graph, s
     assert companies(later)["acme.org"].last_seen == DAY2  # other sources still ran
 
 
+def test_llm_failure_for_one_firm_does_not_stop_the_others(tmp_path, graph, scraper, llm):
+    llm.replies = {**REPLIES, "PAGE big-2": ValueError("reply cut off")}
+    ctx = make_context(tmp_path)
+
+    state = graph.invoke({}, context=ctx)
+
+    assert state["errors"] == ["vc_big_fund: ValueError: reply cut off"]
+    assert set(state["vc_extracted"]) == {"vc_health_fund"}
+    assert "acme.org" in companies(ctx)  # reports and the other firm still exported
+
+
+def test_company_is_not_missing_while_one_of_its_sources_failed(tmp_path, graph, scraper, llm):
+    # Day 1: Profile Only (no website) is listed by both firms, and Big Fund has its website,
+    # so the two rows merge into one company keyed by domain.
+    llm.replies = {
+        **REPLIES,
+        "PAGE big-2": [
+            *REPLIES["PAGE big-2"],
+            raw({"name": "Profile Only", "website": "https://profile.io", "is_health": True}),
+        ],
+    }
+    graph.invoke({}, context=make_context(tmp_path))
+
+    # Day 2: Big Fund fails, so Health Fund's name-only row can't merge into profile.io.
+    scraper.failing = {"https://big.vc/p2"}
+    later = make_context(tmp_path, run_date=DAY2)
+    graph.invoke({}, context=later)
+
+    rows = companies(later)
+    assert rows["profile.io"].sources == ["vc_big_fund", "vc_health_fund"]
+    assert rows["profile.io"].status == "new"  # not missing: one of its sources failed
+
+
 def test_page_with_no_companies_is_an_error(tmp_path, graph, scraper, llm):
     llm.replies = {**REPLIES, "PAGE health": []}
 
@@ -243,6 +279,17 @@ def test_page_with_no_companies_is_an_error(tmp_path, graph, scraper, llm):
 
     assert state["errors"] == ["vc_health_fund: no companies found"]
     assert "vc_health_fund" not in state["vc_extracted"]
+
+
+def test_split_long_lines_breaks_between_links_then_at_spaces():
+    one_line = "[Acme](https://a.co) [Beta Health](https://b.co)[Gamma](https://g.co)"
+    assert split_long_lines(one_line, 30).split("\n") == [
+        "[Acme](https://a.co)",
+        "[Beta Health](https://b.co)",
+        "[Gamma](https://g.co)",
+    ]
+    assert split_long_lines("short\n" + "word " * 20, 30).split("\n")[0] == "short"
+    assert all(len(line) <= 30 for line in split_long_lines("word " * 20, 30).split("\n"))
 
 
 def test_company_dropped_by_a_firm_is_marked_missing(tmp_path, graph, scraper, llm):

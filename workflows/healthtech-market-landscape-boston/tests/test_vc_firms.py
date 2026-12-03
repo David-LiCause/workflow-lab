@@ -11,10 +11,10 @@ def test_committed_list_is_valid():
     firms = load_vc_firms()  # validates every entry and checks for duplicates
     names = {f.firm_name for f in firms}
     assert {"General Catalyst", "Y Combinator", "CVS Health Ventures", "Khosla Ventures"} <= names
-    assert len({f.node for f in firms}) == len(firms)
+    assert len({f.slug for f in firms}) == len(firms)
 
 
-def test_firm_names_node_source_and_actions():
+def test_firm_slug_source_and_actions():
     firm = VCFirm.model_validate(
         {
             "firm_name": "F-Prime Capital",
@@ -26,11 +26,7 @@ def test_firm_names_node_source_and_actions():
             ],
         }
     )
-    assert (firm.slug, firm.node, firm.source_id) == (
-        "f_prime_capital",
-        "scrape_vc_f_prime_capital",
-        "vc_f_prime_capital",
-    )
+    assert (firm.slug, firm.source_id) == ("f_prime_capital", "vc_f_prime_capital")
     assert firm.scraper_actions == (
         Action("click_until_gone", text="Load more", max_iterations=40),
         Action("scroll_until_stable"),

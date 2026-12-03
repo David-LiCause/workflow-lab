@@ -7,10 +7,10 @@ Discovery reads three research reports and scrapes investors' portfolio pages, a
 then merges them and writes the `companies` table:
 
 ```
-START ─┬─ extract_incumbents ──┐
-       ├─ extract_big_tech ────┤
-       ├─ extract_landscape ───┼─► merge ─► export ─► END
-       └─ scrape_vc_<firm> ×24 ┘
+START ─┬─ extract_incumbents ─┐
+       ├─ extract_big_tech ───┤
+       ├─ extract_landscape ──┼─► merge ─► export ─► END
+       └─ scrape_vc (×firm) ──┘
 ```
 
 - Sources are defined in `discovery/sources.py` (report prefix, row model, CSV columns,
@@ -25,9 +25,9 @@ START ─┬─ extract_incumbents ──┐
 - Investors are listed in `discovery/vc_firms.yaml`: VC firms, accelerators and corporate venture
   arms, each with its portfolio `urls`, a `focus` (`health_only` or `multi_sector`) and browser
   `actions` for pagination within a page (for example click "Load more" or scroll until the list
-  stops growing). Several `urls` cover pagination across pages. Each firm becomes a
-  `scrape_vc_<firm>` node, which fetches its pages through the `web_scraper` component (at most
-  four browsers at once), saves each to `snapshots/vc/<firm>-<n>_<YYYY-MM-DD>.md` (images become
+  stops growing). Several `urls` cover pagination across pages. START sends one `scrape_vc` task
+  per firm (LangGraph `Send`), all in parallel. Each task fetches its firm's pages through the
+  `web_scraper` component (at most four browsers at once), saves each to `snapshots/vc/<firm>-<n>_<YYYY-MM-DD>.md` (images become
   their alt text, since some pages name companies only in logos), and extracts companies with
   `text_to_structured_data`. Multi-sector firms keep only health companies. A same-day snapshot is
   reused instead of fetched, and extraction is cached, so a rerun on the same day makes no fetches

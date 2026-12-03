@@ -52,7 +52,7 @@ workflows/<project>/
 LangGraph Studio is the tool for now. From the workspace root:
 
 ```bash
-make studio        # runs `uv run langgraph dev` on http://127.0.0.1:2024 and opens Studio
+make studio        # runs `uv run langgraph dev --allow-blocking` on http://127.0.0.1:2024
 ```
 
 Studio shows each graph registered in `langgraph.json`, runs it, and shows the state after each

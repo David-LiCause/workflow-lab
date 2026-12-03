@@ -1,13 +1,15 @@
 # Investors whose portfolio pages Discovery scrapes: VC firms, accelerators and corporate
-# venture arms. Each becomes one scrape_vc_<slug> node. Hand-curated; every URL was checked with
+# venture arms. The scrape_vc node runs once per entry. Hand-curated; every URL was checked with
 # the web_scraper component (local browser) in December 2026.
 #
-#   firm_name  display name; its slug names the node, snapshots and source (vc_<slug>)
+#   firm_name  display name; its slug names the snapshots and the source (vc_<slug>)
 #   urls       one or more pages listing companies. Several URLs = pagination across URLs.
 #   focus      health_only: keep every company. multi_sector: keep only health companies.
 #   actions    browser steps on every URL (pagination within a page), as web_scraper Actions:
 #              scroll_until_stable, scroll_to_bottom, click_until_gone (selector and/or text),
 #              wait_for. max_iterations caps clicks or scrolls.
+#   chunk_chars  page text per LLM call (default 2000). Lower it for dense lists of names, where
+#              one chunk holds so many companies that the reply runs past the output limit.
 #   notes      page quirks
 #
 # Check robots.txt and the terms of use before adding a site.
@@ -83,7 +85,8 @@
 - firm_name: GV
   urls: [https://www.gv.com/portfolio]
   focus: multi_sector
-  notes: Alphabet's venture arm. Plain alphabetical list of names only.
+  chunk_chars: 800
+  notes: Alphabet's venture arm. Plain alphabetical list of names only, one per line; 2000-character chunks (~100 names) made replies too long.
 
 - firm_name: Khosla Ventures
   urls:
@@ -112,7 +115,8 @@
   focus: multi_sector
   actions:
     - {kind: scroll_until_stable, max_iterations: 60}
-  notes: Healthcare filter in the URL; infinite scroll (715 of 715 loaded in about a minute). Includes some non-health companies tagged Healthcare.
+  chunk_chars: 6000
+  notes: Healthcare filter in the URL; infinite scroll (715 of 715 loaded in about a minute). The page text is long (about 350 characters of links per company), so chunks are larger. Includes some non-health companies tagged Healthcare.
 
 - firm_name: Techstars
   urls: [https://www.techstars.com/portfolio]

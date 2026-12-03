@@ -40,6 +40,9 @@ class VCFirm(BaseModel):
     urls: list[str] = Field(min_length=1, description="Pages listing its companies.")
     focus: Literal["health_only", "multi_sector"]
     actions: list[FirmAction] = Field(default_factory=list)
+    # Characters of page text per LLM call. Every company on a chunk is a row in one reply, so
+    # pages that pack many names into little text (a plain list of names) need smaller chunks.
+    chunk_chars: int = Field(2000, ge=200)
     notes: str = ""  # page quirks
 
     @model_validator(mode="after")
@@ -51,12 +54,8 @@ class VCFirm(BaseModel):
 
     @property
     def slug(self) -> str:
-        """``"F-Prime Capital"`` -> ``"f_prime_capital"``; names the node and the source."""
+        """``"F-Prime Capital"`` -> ``"f_prime_capital"``; names the source and snapshots."""
         return re.sub(r"[^a-z0-9]+", "_", self.firm_name.lower()).strip("_")
-
-    @property
-    def node(self) -> str:
-        return f"scrape_vc_{self.slug}"
 
     @property
     def source_id(self) -> str:
