@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -11,13 +12,29 @@ from urllib.parse import urlparse
 from langgraph.runtime import Runtime
 
 from workflow_lab.components.text_to_structured_data import extract as extract_rows
+from workflow_lab.components.web_scraper import AllBackendsFailed, FetchRequest
 
 from ..context import Context, get_context
-from ..models import COMPANIES_TABLE, REVIEW_QUEUE_TABLE, Company, Extracted, ReviewItem
+from ..models import (
+    COMPANIES_TABLE,
+    REVIEW_QUEUE_TABLE,
+    VC_TABLE,
+    Company,
+    Extracted,
+    ExtractedVC,
+    PortfolioCompanyRow,
+    ReviewItem,
+)
 from .sources import SOURCES, ReportSource
 from .state import DiscoveryState
+from .vc_firms import VCFirm
 
 CACHE_DIR = "cache/extract"  # under the storage root
+VC_SNAPSHOT_DIR = "snapshots/vc"  # under the storage root
+VC_ARCHETYPE = "unclassified"
+VC_FETCH_TIMEOUT_S = 240  # long lists with clicking or scrolling take a minute or more
+# The VC nodes run in parallel and each fetch starts a browser: cap how many run at once.
+_browsers = threading.BoundedSemaphore(4)
 
 Node = Callable[[DiscoveryState, Runtime[Context]], dict[str, Any]]
 
@@ -90,20 +107,151 @@ def make_extract_node(source: ReportSource) -> Node:
     return extract
 
 
+def make_scrape_vc_node(firm: VCFirm) -> Node:
+    """Node: each of ``firm``'s pages -> snapshot -> portfolio companies via the LLM.
+
+    A snapshot from the same run date is reused instead of fetching the page again, and the
+    extraction is cached, so a rerun on the same day makes no fetches and no API calls.
+    Multi-sector firms keep only health companies. If a page fails to load, or the pages list no
+    companies, the firm is logged in ``errors`` and contributes no rows, so its companies are not
+    marked missing.
+    """
+    instructions = vc_instructions(firm)
+    firm_domains = {normalize_domain(url) for url in firm.urls}
+
+    def scrape(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
+        context = get_context(runtime)
+        snapshots: list[str] = []
+        rows: list[ExtractedVC] = []
+        review: list[ReviewItem] = []
+        seen: set[str] = set()
+        found = 0  # companies on the pages, before the health filter
+
+        for n, url in enumerate(firm.urls, start=1):
+            path = f"{VC_SNAPSHOT_DIR}/{firm.slug}-{n}_{context.run_date.isoformat()}.md"
+            if context.storage.exists(path):
+                text = context.storage.read_text(path)
+            else:
+                request = FetchRequest(
+                    url=url,
+                    formats=("markdown",),
+                    actions=firm.scraper_actions,
+                    timeout_s=VC_FETCH_TIMEOUT_S,
+                )
+                try:
+                    with _browsers:
+                        fetched = context.scraper.fetch_sync(url, request)
+                except AllBackendsFailed as exc:
+                    return {
+                        "vc_snapshots": {firm.source_id: snapshots},
+                        "review_queue": review,
+                        "errors": [f"{firm.source_id}: {exc}"],
+                    }
+                text = clean_portfolio_markdown(fetched.markdown or "")
+                context.storage.write_text(path, text)
+            snapshots.append(path)
+
+            result = extract_rows(
+                text,
+                PortfolioCompanyRow,
+                context.llm,
+                instructions,
+                cache_dir=_local_cache_dir(context.storage_root),
+            )
+            review.extend(
+                ReviewItem(
+                    source_file=path,
+                    item=i,
+                    kind=rejected.kind,
+                    reason=rejected.reason,
+                    raw=rejected.raw,
+                    extraction_confidence=rejected.extraction_confidence,
+                )
+                for i, rejected in enumerate(result.rejected, start=1)
+            )
+            for extracted in result.rows:
+                found += 1
+                row = extracted.row
+                if firm.focus == "multi_sector" and not row.is_health:
+                    continue
+                domain = normalize_domain(row.website)
+                if domain in firm_domains:  # a link to the firm's own profile page
+                    row = row.model_copy(update={"website": ""})
+                    domain = ""
+                key = domain or f"name:{normalize_name(row.name)}"
+                if key in seen:  # the same company twice, e.g. featured and in the list
+                    continue
+                seen.add(key)
+                rows.append(
+                    ExtractedVC(
+                        **row.model_dump(),
+                        firm=firm.firm_name,
+                        key=key,
+                        domain=domain,
+                        source_file=path,
+                        extraction_confidence=extracted.extraction_confidence,
+                        extraction_notes=extracted.extraction_notes,
+                    )
+                )
+
+        update: dict[str, Any] = {
+            "vc_snapshots": {firm.source_id: snapshots},
+            "review_queue": review,
+        }
+        if not found:
+            return {**update, "errors": [f"{firm.source_id}: no companies found"]}
+        return {**update, "vc_extracted": {firm.source_id: rows}}
+
+    scrape.__name__ = firm.node
+    return scrape
+
+
+def vc_instructions(firm: VCFirm) -> str:
+    hosts = ", ".join(sorted({urlparse(url).hostname or "" for url in firm.urls}))
+    return f"""\
+The text is all or part of a portfolio page of {firm.firm_name}, an investor (a venture firm, \
+accelerator or corporate venture arm). Return one row per portfolio company listed, in order. If \
+this part of the page lists no companies, return no rows.
+- Skip everything that is not a portfolio company: navigation, team members, news and blog \
+posts, funds, events, and {firm.firm_name} itself.
+- Copy names, descriptions, tags and status as written; do not research or guess.
+- website is the company's own site. Leave it empty when the only link goes to {hosts} (the \
+investor's own profile page), to LinkedIn or to other social media.
+- Some names appear only as logo image text, such as "Acme-Logo" or "Acme logo": use the company \
+name ("Acme").
+- Decide is_health from the name, description and tags."""
+
+
 def merge(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
     """Map every source's rows to companies and dedupe.
 
     Rows with a domain merge by domain. A row without a website merges into a company with the
     same normalized name, if there is one. Big tech units are keyed parent/unit, so units that
-    share their parent's website stay separate.
+    share their parent's website stay separate. Report rows come before VC rows, so a company
+    found in a report takes that report's archetype.
     """
     companies: dict[str, Company] = {}
     by_name: dict[str, str] = {}  # normalized name -> company key
     extracted = state.get("extracted", {})
 
-    pairs = [(s, row) for s in SOURCES for row in extracted.get(s.name, [])]
-    pairs.sort(key=lambda pair: pair[1].key.startswith("name:"))  # name-only rows last
-    for source, row in pairs:
+    # (source id, archetype, parent company, row)
+    pairs: list[tuple[str, str, str, Extracted]] = [
+        (
+            s.source_id,
+            s.archetype,
+            getattr(row, "parent_company", "") if s.units_of_parent else "",
+            row,
+        )
+        for s in SOURCES
+        for row in extracted.get(s.name, [])
+    ]
+    pairs += [
+        (source_id, VC_ARCHETYPE, "", row)
+        for source_id, rows in sorted(state.get("vc_extracted", {}).items())
+        for row in rows
+    ]
+    pairs.sort(key=lambda pair: pair[3].key.startswith("name:"))  # name-only rows last
+    for source_id, archetype, parent_company, row in pairs:
         key = row.key
         if key.startswith("name:"):
             key = by_name.get(key.removeprefix("name:"), key)
@@ -112,14 +260,14 @@ def merge(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
             company = companies[key] = Company(
                 key=key,
                 name=row.name,
-                parent_company=getattr(row, "parent_company", "") if source.units_of_parent else "",
+                parent_company=parent_company,
                 website=row.website,
                 domain=row.domain,
-                archetype=source.archetype,
+                archetype=archetype,
                 extraction_confidence=row.extraction_confidence,
             )
             by_name.setdefault(normalize_name(row.name), key)
-        company.sources = _union(company.sources, [source.source_id])
+        company.sources = _union(company.sources, [source_id])
         company.source_files = _union(company.source_files, [row.source_file])
         company.extraction_confidence = min(
             company.extraction_confidence, row.extraction_confidence
@@ -137,17 +285,20 @@ def export(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
     context = get_context(runtime)
     db, today = context.db, context.run_date
     extracted = state.get("extracted", {})
+    vc_extracted = state.get("vc_extracted", {})
     for source in SOURCES:
         db.ensure_table(source.table, source.extracted_model, key="key")
         if source.name in extracted:
             db.upsert(source.table, extracted[source.name])
+    db.ensure_table(VC_TABLE, ExtractedVC, key=["firm", "key"])
+    db.upsert(VC_TABLE, [row for rows in vc_extracted.values() for row in rows])
     db.ensure_table(REVIEW_QUEUE_TABLE, ReviewItem, key=["source_file", "item"])
     db.upsert(REVIEW_QUEUE_TABLE, state.get("review_queue", []))
 
     db.ensure_table(COMPANIES_TABLE, Company, key="key")
     previous = {c.key: c for c in db.read(COMPANIES_TABLE, Company)}
     found = {c.key for c in state.get("companies", [])}
-    ran = {s.source_id for s in SOURCES if s.name in extracted}
+    ran = {s.source_id for s in SOURCES if s.name in extracted} | set(vc_extracted)
 
     rows: list[Company] = []
     for company in state.get("companies", []):
@@ -169,6 +320,14 @@ def export(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
         "updated": result.updated,
         "missing": sum(c.status == "missing" for c in [*rows, *missing]),
     }
+
+
+def clean_portfolio_markdown(markdown: str) -> str:
+    """Replace images with their alt text (often the only place a logo-only page names a
+    company), and squeeze blank lines, to cut what the LLM reads."""
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def normalize_domain(url: str) -> str:

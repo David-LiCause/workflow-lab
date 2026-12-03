@@ -11,10 +11,11 @@ fetch escalates to a Bright Data Web Unlocker fallback. It returns pages, not ex
 ```python
 @dataclass(frozen=True)
 class Action:
-    kind: Literal["scroll_to_bottom", "click_until_gone", "wait_for"]
+    kind: Literal["scroll_to_bottom", "scroll_until_stable", "click_until_gone", "wait_for"]
     selector: str | None = None  # CSS selector (click_until_gone, wait_for)
+    text: str | None = None  # visible label to click (click_until_gone)
     js: str | None = None  # JS condition (wait_for)
-    max_iterations: int = 20  # cap for click_until_gone
+    max_iterations: int = 20  # cap for click_until_gone and scroll_until_stable
 
 
 @dataclass(frozen=True)
@@ -163,12 +164,19 @@ def validate(request: FetchRequest, result: FetchResult) -> list[str]: ...  # in
 - **R20** `scroll_to_bottom` turns on full-page scanning; `click_until_gone` adds JS that clicks
   the selector until it disappears or `max_iterations` is reached; `wait_for` waits for
   `css:<selector>` or a JS condition.
+- **R20a** `click_until_gone` with `text` clicks the first visible element whose label equals
+  `text`, ignoring case and surrounding space, among `selector` if set, else among buttons, links
+  and `[role=button]` elements. It stops when no such element is left or `max_iterations` is
+  reached.
+- **R20b** `scroll_until_stable` adds JS that scrolls to the bottom, waits, and repeats until the
+  page height has not changed for two scrolls in a row or `max_iterations` is reached. It is for
+  infinite-scroll lists, where one pass of `scroll_to_bottom` loads only the first batch.
 - **R21** If `required_selector` is set and no `wait_for` action exists, the backend waits for
   `css:<required_selector>` before capturing HTML.
 - **R22** Crawl4AI takes one `wait_for`. The first is used; extra `wait_for` actions are dropped and
   a warning says so.
-- **R23** `click_until_gone` without a selector, and `wait_for` without a selector or JS condition,
-  raise `ValueError`.
+- **R23** `click_until_gone` without a selector or text, and `wait_for` without a selector or JS
+  condition, raise `ValueError`.
 - **R24** The Crawl4AI result carries only the requested formats. `final_url` is the redirected URL
   when there is one, else the requested URL. `backend` is `"crawl4ai"` and cost is 0.
 - **R25** If `crawl4ai` is not installed, `fetch` raises `ImportError` that points to the

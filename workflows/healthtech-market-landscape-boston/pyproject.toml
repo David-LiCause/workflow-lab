@@ -7,7 +7,8 @@ dependencies = [
     "langgraph>=1.2.24",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
-    "workflow-lab[db,llm,storage]",
+    "pyyaml>=6.0.4",
+    "workflow-lab[db,llm,scraper,storage]",
 ]
 
 [build-system]

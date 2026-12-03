@@ -28,12 +28,55 @@ function more() {
 more();
 </script></body></html>"""
 
+# Infinite scroll: 10 more items each time the bottom is reached, up to 40.
+SCROLL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Scroll</title></head>
+<body><h1>Portfolio</h1><div id="list"></div>
+<script>
+let n = 0;
+function add() {
+  for (let i = 0; i < 10 && n < 40; i++) {
+    const d = document.createElement('div');
+    d.className = 'portfolio-item'; d.style.height = '120px';
+    d.textContent = 'Company ' + (++n);
+    document.getElementById('list').appendChild(d);
+  }
+}
+add();
+window.addEventListener('scroll', () => {
+  if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 5) setTimeout(add, 300);
+});
+</script></body></html>"""
+
+# A load-more button with no usable class, plus a hidden button with the same label.
+TEXT_BUTTON_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Text</title></head>
+<body><ul id="list"></ul>
+<button style="display:none">Load more</button>
+<div><button class="a1 b2" onclick="more()">  Load More </button></div>
+<script>
+let n = 0;
+function more() {
+  for (let i = 0; i < 5; i++) {
+    const li = document.createElement('li');
+    li.className = 'portfolio-item'; li.textContent = 'Company ' + (++n);
+    document.getElementById('list').appendChild(li);
+  }
+  if (n >= 15) document.querySelector('.a1').remove();
+}
+more();
+</script></body></html>"""
+
 BLOCKED_PAGE = (
     "<!doctype html><html><head><title>Just a moment...</title></head>"
     "<body><h1>Just a moment...</h1><p>Verify you are human.</p></body></html>"
 )
 
-PAGES = {"/list": (200, LOAD_MORE_PAGE), "/blocked": (200, BLOCKED_PAGE), "/missing": (404, "nope")}
+PAGES = {
+    "/list": (200, LOAD_MORE_PAGE),
+    "/scroll": (200, SCROLL_PAGE),
+    "/text-button": (200, TEXT_BUTTON_PAGE),
+    "/blocked": (200, BLOCKED_PAGE),
+    "/missing": (404, "nope"),
+}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -52,7 +95,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 @pytest.fixture(scope="session")
 def site() -> Iterator[str]:
-    """Base URL of a local server serving /list, /blocked and /missing."""
+    """Base URL of a local server serving the pages in PAGES."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

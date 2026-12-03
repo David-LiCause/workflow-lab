@@ -1,9 +1,9 @@
 """Runtime context: settings every node uses, passed in at invoke time.
 
 The context holds plain, JSON-serializable settings, so LangGraph Studio can show and edit them;
-nodes open ``storage``, ``db`` and ``llm`` from them. Any setting left out falls back to its env
-var, then to the local default under the git-ignored ``data/`` folder (relative to the workspace
-root).
+nodes open ``storage``, ``db``, ``llm`` and ``scraper`` from them. Any setting left out falls
+back to its env var, then to the local default under the git-ignored ``data/`` folder (relative
+to the workspace root).
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from workflow_lab.components.db import Database
 from workflow_lab.components.storage import Storage
+from workflow_lab.components.web_scraper import Scraper, ScraperConfig
 from workflow_lab.llm import ClaudeLLM
 from workflow_lab.llm.claude import DEFAULT_MODEL
 
@@ -38,6 +39,10 @@ class Context(BaseModel):
     )
     model: str = Field(DEFAULT_MODEL, description="Claude model used for extraction")
     run_date: date = Field(default_factory=date.today, description="Date recorded on rows")
+    use_unlocker: bool = Field(
+        False,
+        description="Fall back to Bright Data when a page is blocked (paid; off by default)",
+    )
 
     @cached_property
     def storage(self) -> Storage:
@@ -50,6 +55,16 @@ class Context(BaseModel):
     @cached_property
     def llm(self) -> ClaudeLLM:
         return ClaudeLLM(self.model)
+
+    @cached_property
+    def scraper(self) -> Scraper:
+        return Scraper(
+            ScraperConfig(
+                fallbacks=["brightdata"] if self.use_unlocker else [],
+                min_chars=500,  # some portfolio pages are short lists
+                user_agent=f"{WORKFLOW} (personal research)",
+            )
+        )
 
 
 def get_context(runtime: Runtime[Context]) -> Context:

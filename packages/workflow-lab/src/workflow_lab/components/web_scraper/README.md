@@ -28,7 +28,9 @@ scraper.fetch_sync(url, request=None) -> FetchResult      # blocking; not inside
 | Action | Crawl4AI | Bright Data |
 | --- | --- | --- |
 | `Action("scroll_to_bottom")` | Scrolls to load lazy content | Ignored, with a warning |
+| `Action("scroll_until_stable", max_iterations=20)` | Scrolls until the page stops growing (infinite scroll) or the cap is hit | Ignored, with a warning |
 | `Action("click_until_gone", selector="button.more", max_iterations=20)` | Clicks until the element is gone or the cap is hit | Ignored, with a warning |
+| `Action("click_until_gone", text="Load more")` | Clicks the visible button or link with that label (optionally within `selector`) until none is left | Ignored, with a warning |
 | `Action("wait_for", selector=".item")` or `Action("wait_for", js="window.ready")` | Waits for it (only the first is used) | Ignored, with a warning |
 
 `FetchResult` has `url`, `final_url`, `status`, `backend`, `fetched_at` (UTC), `html`, `markdown`,

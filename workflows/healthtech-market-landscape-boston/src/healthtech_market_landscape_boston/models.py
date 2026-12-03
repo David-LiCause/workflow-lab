@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 COMPANIES_TABLE = "companies"
 REVIEW_QUEUE_TABLE = "review_queue"
+VC_TABLE = "extracted_vc"
 
 YesNoUnknown = Literal["yes", "no", "unknown"]
 Confidence = Literal["high", "medium", "low"]
@@ -149,6 +150,26 @@ class LandscapeRow(BaseModel):
     )
 
 
+class PortfolioCompanyRow(BaseModel):
+    """One company from an investor's portfolio page (discovery/vc_firms.yaml)."""
+
+    name: str = Field(description="Company name as shown on the page.")
+    website: str = Field(
+        "",
+        description="The company's own website URL, if the page links to it. Empty if the only "
+        "link goes to the investor's own site or to social media.",
+    )
+    description: str = Field("", description="The page's one-line description, as written.")
+    sector: str = Field("", description="Sector, category or tags shown for it, as written.")
+    status: str = Field(
+        "", description="Status if shown, e.g. 'Exited', 'Acquired by X', 'IPO'; else empty."
+    )
+    is_health: bool = Field(
+        description="True if the company works in healthcare: care delivery, health tech or "
+        "digital health, health insurance, medtech, diagnostics, biotech or pharma."
+    )
+
+
 class Extracted(BaseModel):
     """Fields added to every extracted row. Key: ``key`` (see ``Company.key``)."""
 
@@ -171,6 +192,12 @@ class ExtractedLandscape(LandscapeRow, Extracted):
     """A row of ``extracted_landscape``."""
 
 
+class ExtractedVC(PortfolioCompanyRow, Extracted):
+    """A row of ``extracted_vc``: one company on one investor's pages. Key: ``(firm, key)``."""
+
+    firm: str  # firm_name from vc_firms.yaml
+
+
 class Company(BaseModel):
     """A row of the ``companies`` table: Discovery's output. Key: ``key``."""
 
@@ -179,8 +206,8 @@ class Company(BaseModel):
     parent_company: str = ""  # big tech units only
     website: str = ""
     domain: str = ""
-    archetype: str  # healthcare_incumbent, big_tech_ai_lab or health_tech
-    sources: list[str] = Field(default_factory=list)  # e.g. research_incumbents
+    archetype: str  # healthcare_incumbent, big_tech_ai_lab, health_tech; unclassified (VC only)
+    sources: list[str] = Field(default_factory=list)  # e.g. research_incumbents, vc_gv
     source_files: list[str] = Field(default_factory=list)
     extraction_confidence: float  # lowest across the row's sources
     first_seen: date | None = None
