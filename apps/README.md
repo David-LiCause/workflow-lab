@@ -26,12 +26,10 @@ TypeScript types (with TanStack Query hooks) in `web/src/api/`. Change both side
 | `GET /api/workflows` | `WorkflowSummary[]` |
 | `GET /api/workflows/{id}` | `WorkflowDetail` |
 | `GET /api/workflows/{id}/tables/{table}?page&page_size&search` | `TableRows` |
+| `GET /api/workflows/{id}/dashboard` | `Dashboard` |
 | `GET /api/components` | `ComponentSummary[]` |
 | `GET /api/components/{name}` | `ComponentDetail` |
 | `GET /api/components/{name}/evals` | `ComponentEvals` (`status: "not_built"` until evals exist) |
-
-The workflows and components routes are stubs that return sample data until each stream builds
-them.
 
 ## File ownership
 
