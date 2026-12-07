@@ -1,51 +1,37 @@
-"""Components routes. STUB: returns sample data until Stream B reads the real components."""
+"""Components routes: the catalog of `workflow_lab.components` and each component's evals."""
 
 from fastapi import APIRouter, HTTPException
 
+from workflow_lab_api.components import catalog
 from workflow_lab_api.contracts.components import (
     ComponentDetail,
     ComponentEvals,
     ComponentSummary,
-    Signature,
 )
 
 router = APIRouter(prefix="/components", tags=["components"])
 
-_SAMPLE = ComponentDetail(
-    name="storage",
-    summary="Sample data: read, write and list files under one root.",
-    extra="storage",
-    readme="# storage\n\nSample README.",
-    spec="# storage SPEC\n\n1. Sample rule.",
-    signatures=[
-        Signature(
-            name="Storage.write",
-            signature="(self, path: str, data: bytes) -> None",
-            doc="Sample docstring.",
-        ),
-    ],
+EVALS_NOT_BUILT = (
+    "No evals exist yet. Needs the planned evals/ package in workflow-lab (golden cases and "
+    "scored runs per component) and a place to store eval results."
 )
 
 
 @router.get("", response_model=list[ComponentSummary])
 def list_components() -> list[ComponentSummary]:
-    return [ComponentSummary(**_SAMPLE.model_dump(include=set(ComponentSummary.model_fields)))]
+    return catalog.list_components()
 
 
 @router.get("/{name}", response_model=ComponentDetail)
 def get_component(name: str) -> ComponentDetail:
-    if name != _SAMPLE.name:
+    detail = catalog.get_component(name)
+    if detail is None:
         raise HTTPException(404, f"Unknown component: {name}")
-    return _SAMPLE
+    return detail
 
 
 @router.get("/{name}/evals", response_model=ComponentEvals)
 def get_component_evals(name: str) -> ComponentEvals:
-    if name != _SAMPLE.name:
+    if name not in catalog.component_names():
         raise HTTPException(404, f"Unknown component: {name}")
-    return ComponentEvals(
-        component=name,
-        status="not_built",
-        message="No evals package or eval results exist yet.",
-        results=[],
-    )
+    return ComponentEvals(component=name, status="not_built", message=EVALS_NOT_BUILT, results=[])

@@ -5247,12 +5247,14 @@ source = { editable = "apps/api" }
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "pydantic" },
+    { name = "workflow-lab" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "workflow-lab", editable = "packages/workflow-lab" },
 ]
 
 [[package]]
