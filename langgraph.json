@@ -7,9 +7,9 @@
     "./workflows/healthtech-news-events"
   ],
   "graphs": {
-    "healthtech_discovery": "healthtech_market_landscape_boston.discovery.graph:graph",
     "health_ai_digest": "health_ai_research_digest.digest.graph:graph",
-    "healthtech_news_collect": "healthtech_news_events.collect.graph:graph"
+    "healthtech_news_collect": "healthtech_news_events.collect.graph:graph",
+    "healthtech_discovery": "healthtech_market_landscape_boston.discovery.graph:graph"
   },
   "env": ".env"
 }
