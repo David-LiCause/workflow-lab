@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Tremor components use dark: variants; follow the OS setting. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-50;
+  }
+}

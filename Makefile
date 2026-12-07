@@ -1,4 +1,12 @@
-.PHONY: studio notebook
+.PHONY: studio notebook app
+
+# API on :8000 (run from the workspace root, so workflow data paths resolve) and the web app on
+# :5173, which proxies /api to it. Ctrl-C stops both. First time: npm --prefix apps/web install
+app: ## Start the workflow-lab app (http://127.0.0.1:5173)
+	@trap 'kill 0' EXIT; \
+	uv run fastapi dev apps/api/src/workflow_lab_api/main.py --port 8000 & \
+	npm --prefix apps/web run dev & \
+	wait
 
 # --allow-blocking: scraping nodes run the browser (Crawl4AI) in its own event loop, and
 # Crawl4AI does blocking file I/O there, which the dev server's checker would reject.

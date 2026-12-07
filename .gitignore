@@ -23,6 +23,10 @@ htmlcov/
 # marimo session caches: hold cell outputs, which can include query results
 __marimo__/
 
+# Node (apps/web)
+node_modules/
+*.tsbuildinfo
+
 # LangGraph dev server state (`make studio`)
 .langgraph_api/
 
