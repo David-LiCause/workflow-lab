@@ -1,78 +1,95 @@
-"""Workflows routes. STUB: returns sample data until Stream A reads the real workflows."""
+"""Workflows routes: discovered from `langgraph.json`, data read from each workflow's database."""
 
-from fastapi import APIRouter, HTTPException, Query
+from __future__ import annotations
 
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from workflow_lab.components.storage import Storage
 from workflow_lab_api.contracts.workflows import (
-    ColumnInfo,
-    TableInfo,
+    Dashboard,
     TableRows,
     WorkflowDetail,
     WorkflowSummary,
 )
+from workflow_lab_api.workflows import database, registry
+from workflow_lab_api.workflows.dashboards import build_dashboard
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
-_COLUMNS = [
-    ColumnInfo(name="key", type="VARCHAR"),
-    ColumnInfo(name="company", type="VARCHAR"),
-    ColumnInfo(name="event_type", type="VARCHAR"),
-    ColumnInfo(name="event_date", type="DATE"),
-]
-_ROWS = [
-    {
-        "key": "acme|funding|2026-11-02",
-        "company": "Acme Health",
-        "event_type": "funding",
-        "event_date": "2026-11-02",
-    },
-    {
-        "key": "bolt|acquisition|2026-11-10",
-        "company": "Bolt Care",
-        "event_type": "acquisition",
-        "event_date": "2026-11-10",
-    },
-]
-_SAMPLE = WorkflowDetail(
-    id="healthtech_news_collect",
-    project="healthtech-news-events",
-    name="Health tech news events",
-    description="Sample data: funding, acquisition, IPO and layoff events from news sites.",
-    readme="# healthtech-news-events\n\nSample README.",
-    graph_mermaid="graph TD;\n  __start__-->scrape;\n  scrape-->merge;\n  merge-->export;\n"
-    "  export-->__end__;",
-    tables=[TableInfo(name="events", row_count=len(_ROWS), columns=_COLUMNS)],
-)
+Root = Annotated[Path, Depends(registry.workspace_root)]
+
+
+def _entry(root: Path, workflow_id: str) -> registry.WorkflowEntry:
+    try:
+        return registry.get_entry(root, workflow_id)
+    except registry.UnknownWorkflowError:
+        raise HTTPException(404, f"Unknown workflow: {workflow_id}") from None
+
+
+def _database_url(root: Path, entry: registry.WorkflowEntry) -> str:
+    url = registry.load_context(entry).database_url
+    return registry.resolve_database_url(url, root)
+
+
+def _summary(entry: registry.WorkflowEntry) -> WorkflowSummary:
+    return WorkflowSummary(
+        id=entry.id, project=entry.project, name=entry.name, description=entry.description
+    )
 
 
 @router.get("", response_model=list[WorkflowSummary])
-def list_workflows() -> list[WorkflowSummary]:
-    return [WorkflowSummary(**_SAMPLE.model_dump(include=set(WorkflowSummary.model_fields)))]
+def list_workflows(root: Root) -> list[WorkflowSummary]:
+    return [_summary(e) for e in registry.load_registry(root).values()]
 
 
 @router.get("/{workflow_id}", response_model=WorkflowDetail)
-def get_workflow(workflow_id: str) -> WorkflowDetail:
-    if workflow_id != _SAMPLE.id:
-        raise HTTPException(404, f"Unknown workflow: {workflow_id}")
-    return _SAMPLE
+def get_workflow(workflow_id: str, root: Root) -> WorkflowDetail:
+    entry = _entry(root, workflow_id)
+    with database.connect(_database_url(root, entry)) as conn:
+        tables = database.list_tables(conn)
+    return WorkflowDetail(
+        **_summary(entry).model_dump(),
+        readme=entry.readme,
+        graph_mermaid=registry.graph_mermaid(entry),
+        tables=tables,
+    )
 
 
 @router.get("/{workflow_id}/tables/{table}", response_model=TableRows)
 def get_table_rows(
     workflow_id: str,
     table: str,
+    root: Root,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
     search: str | None = None,
 ) -> TableRows:
-    if workflow_id != _SAMPLE.id or table != "events":
-        raise HTTPException(404, f"Unknown table: {workflow_id}/{table}")
-    rows = [r for r in _ROWS if not search or search.lower() in str(r).lower()]
-    start = (page - 1) * page_size
+    entry = _entry(root, workflow_id)
+    with database.connect(_database_url(root, entry)) as conn:
+        if conn is None:
+            raise HTTPException(404, f"Unknown table: {workflow_id}/{table}")
+        try:
+            reflected, rows, total = database.page_rows(conn, table, page, page_size, search)
+        except database.UnknownTableError:
+            raise HTTPException(404, f"Unknown table: {workflow_id}/{table}") from None
     return TableRows(
         table=table,
-        columns=_COLUMNS,
-        rows=rows[start : start + page_size],
-        total=len(rows),
+        columns=database.columns_of(reflected),
+        rows=rows,
+        total=total,
         page=page,
         page_size=page_size,
     )
+
+
+@router.get("/{workflow_id}/dashboard", response_model=Dashboard)
+def get_dashboard(workflow_id: str, root: Root) -> Dashboard:
+    entry = _entry(root, workflow_id)
+    context = registry.load_context(entry)
+    storage = Storage(registry.resolve_storage_root(context.storage_root, root))
+    url = registry.resolve_database_url(context.database_url, root)
+    with database.connect(url) as conn:
+        return build_dashboard(workflow_id, conn, storage)

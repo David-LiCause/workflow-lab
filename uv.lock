@@ -5246,13 +5246,21 @@ version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
+    { name = "health-ai-research-digest" },
+    { name = "healthtech-market-landscape-boston" },
+    { name = "healthtech-news-events" },
     { name = "pydantic" },
+    { name = "workflow-lab", extra = ["db", "storage"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
+    { name = "health-ai-research-digest", editable = "workflows/health-ai-research-digest" },
+    { name = "healthtech-market-landscape-boston", editable = "workflows/healthtech-market-landscape-boston" },
+    { name = "healthtech-news-events", editable = "workflows/healthtech-news-events" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "workflow-lab", extras = ["db", "storage"], editable = "packages/workflow-lab" },
 ]
 
 [[package]]
