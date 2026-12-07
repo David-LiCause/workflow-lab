@@ -9,7 +9,7 @@ from them.
 packages/     # reusable libraries
   workflow-lab/   # components: LLM client, storage, database, text → structured data, web scraping
 workflows/    # LangGraph workflows built from the components, one package per project
-apps/         # (later) app to run workflows and view results
+apps/         # web app: workflow results and component catalog (see apps/README.md)
 notebooks/    # marimo notebooks for querying workflow data
 data/         # git-ignored: workflow data from local runs (see "Workflow data")
 ```
@@ -20,10 +20,10 @@ data/         # git-ignored: workflow data from local runs (see "Workflow data")
 | [`workflows/health-ai-research-digest`](workflows/health-ai-research-digest/README.md) | In progress | Weekly digest of new health AI research: fetches arXiv papers, structures each abstract with an LLM, and writes a summary by clinical area |
 | [`workflows/healthtech-news-events`](workflows/healthtech-news-events/README.md) | Done | Tracks health tech industry news (funding rounds, acquisitions, IPOs, layoffs) scraped from news sites into a database |
 | [`workflows/healthtech-market-landscape-boston`](workflows/healthtech-market-landscape-boston/README.md) | In progress | Maps the Boston healthcare and health tech ecosystem: extracts organizations from research reports and merges them into one deduplicated table |
-| `apps/` | Later | A fuller app with extra tooling (start runs, watch progress, browse results). Until then, use LangGraph Studio (see "View and debug workflows") |
+| [`apps/`](apps/README.md) | In progress | Read-only web app: each workflow's results (dashboards, tables, graph) and the component catalog. Runs come later; until then, use LangGraph Studio (see "View and debug workflows") |
 
 Each folder under `packages/`, `workflows/` and `apps/` is a uv workspace member with its own
-`pyproject.toml`. Adding one is just creating the folder; they share one `uv.lock` and `.env`.
+`pyproject.toml` (except `apps/web`, a Node project). Adding one is just creating the folder; they share one `uv.lock` and `.env`.
 
 ## Workflows
 
@@ -52,7 +52,7 @@ workflows/<project>/
 LangGraph Studio is the tool for now. From the workspace root:
 
 ```bash
-make studio        # runs `uv run langgraph dev` on http://127.0.0.1:2024 and opens Studio
+make studio        # runs `uv run langgraph dev --allow-blocking` on http://127.0.0.1:2024
 ```
 
 Studio shows each graph registered in `langgraph.json`, runs it, and shows the state after each
@@ -68,6 +68,13 @@ To print a graph without Studio:
 
 ```bash
 uv run python -c "from <package>.<workflow>.graph import graph; print(graph.get_graph().draw_mermaid())"
+```
+
+## Browse results in the app
+
+```bash
+npm --prefix apps/web install   # once
+make app                        # API on :8000, web app on http://127.0.0.1:5173
 ```
 
 ## Query workflow data

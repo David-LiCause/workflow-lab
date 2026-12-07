@@ -34,6 +34,23 @@ async def test_click_until_gone_loads_everything(site):
     assert "<button" not in result.html
 
 
+async def test_click_until_gone_by_text(site):
+    req = FetchRequest(
+        url=f"{site}/text-button",
+        actions=(Action("click_until_gone", text="load more"),),
+        timeout_s=60,
+    )
+    result = await Crawl4AIFetcher().fetch(req)
+    assert result.html.count('class="portfolio-item"') == 15  # hidden twin was skipped
+
+
+async def test_scroll_until_stable_loads_infinite_scroll(site):
+    result = await Crawl4AIFetcher().fetch(
+        FetchRequest(url=f"{site}/scroll", actions=(Action("scroll_until_stable"),), timeout_s=90)
+    )
+    assert result.html.count('class="portfolio-item"') == 40  # starts with 10
+
+
 async def test_screenshot_is_png(site):
     req = FetchRequest(
         url=f"{site}/list",

@@ -38,6 +38,32 @@ def test_r20_scroll_click_and_wait_actions():
     assert js.startswith("return (async") and '"button.more"' in js and "i < 7" in js
 
 
+def test_r20a_click_by_text():
+    req = FetchRequest(
+        url="https://x.test", actions=(Action("click_until_gone", text=" Load More "),)
+    )
+    (js,) = build_run_options(req)[0]["js_code"]
+    assert 'want = "load more"' in js and "button, a, [role=button]" in js
+    assert "offsetParent" in js  # only visible elements are clicked
+
+    req = FetchRequest(
+        url="https://x.test",
+        actions=(Action("click_until_gone", selector="div.pager > a", text="Next"),),
+    )
+    (js,) = build_run_options(req)[0]["js_code"]
+    assert 'sel = "div.pager > a", want = "next"' in js
+
+
+def test_r20b_scroll_until_stable():
+    req = FetchRequest(
+        url="https://x.test", actions=(Action("scroll_until_stable", max_iterations=30),)
+    )
+    kwargs, _ = build_run_options(req)
+    (js,) = kwargs["js_code"]
+    assert js.startswith("return (async") and "i < 30" in js and "scrollHeight" in js
+    assert "scan_full_page" not in kwargs
+
+
 def test_r21_required_selector_becomes_wait_for():
     kwargs, _ = build_run_options(FetchRequest(url="https://x.test", required_selector=".card"))
     assert kwargs["wait_for"] == "css:.card"

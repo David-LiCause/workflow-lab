@@ -11,22 +11,57 @@ from ..models import Action, FetchRequest, FetchResult
 
 # Pause between scroll steps when loading lazy content (seconds).
 SCROLL_DELAY_S = 0.5
+# scroll_until_stable: wait after each scroll (ms), and stop after this many scrolls in a row
+# that add nothing.
+STABLE_WAIT_MS = 1500
+STABLE_CHECKS = 2
+# Elements click_until_gone searches when matching on text without a selector.
+CLICKABLE = "button, a, [role=button], input[type=button], input[type=submit]"
 
 
-def _click_until_gone_js(selector: str, max_iterations: int) -> str:
-    """JS that clicks `selector` repeatedly until it disappears or the cap is hit.
+def _click_until_gone_js(selector: str | None, text: str | None, max_iterations: int) -> str:
+    """JS that clicks a matching element repeatedly until none is left or the cap is hit.
+
+    With ``text``, the element is the first visible one (among ``selector``, else any clickable
+    element) whose label equals ``text``, ignoring case and surrounding space.
 
     Crawl4AI wraps js_code in a plain function and only awaits it if it *returns* a Promise,
     hence the `return` before the async IIFE.
     """
-    sel = json.dumps(selector)
+    sel = json.dumps(selector or CLICKABLE)
+    want = json.dumps(text.strip().lower() if text else None)
     return (
         "return (async () => {"
+        f"const sel = {sel}, want = {want};"
+        "const find = () => {"
+        "  if (want === null) return document.querySelector(sel);"
+        "  for (const el of document.querySelectorAll(sel)) {"
+        "    const label = (el.innerText || el.value || '').trim().toLowerCase();"
+        "    if (label === want && el.offsetParent !== null) return el;"
+        "  }"
+        "  return null;"
+        "};"
         f"for (let i = 0; i < {int(max_iterations)}; i++) {{"
-        f"  const el = document.querySelector({sel});"
+        "  const el = find();"
         "  if (!el) break;"
         "  el.scrollIntoView(); el.click();"
         "  await new Promise(r => setTimeout(r, 1000));"
+        "}"
+        "})();"
+    )
+
+
+def _scroll_until_stable_js(max_iterations: int) -> str:
+    """JS that scrolls to the bottom until the page stops growing or the cap is hit."""
+    return (
+        "return (async () => {"
+        "let last = -1, same = 0;"
+        f"for (let i = 0; i < {int(max_iterations)}; i++) {{"
+        "  window.scrollTo(0, document.body.scrollHeight);"
+        f"  await new Promise(r => setTimeout(r, {STABLE_WAIT_MS}));"
+        "  const h = document.body.scrollHeight;"
+        f"  if (h === last) {{ if (++same >= {STABLE_CHECKS}) break; }}"
+        "  else { same = 0; last = h; }"
         "}"
         "})();"
     )
@@ -58,10 +93,14 @@ def build_run_options(request: FetchRequest) -> tuple[dict[str, Any], list[str]]
         if action.kind == "scroll_to_bottom":
             kwargs["scan_full_page"] = True
             kwargs["scroll_delay"] = SCROLL_DELAY_S
+        elif action.kind == "scroll_until_stable":
+            js_snippets.append(_scroll_until_stable_js(action.max_iterations))
         elif action.kind == "click_until_gone":
-            if not action.selector:
-                raise ValueError("click_until_gone requires a selector")
-            js_snippets.append(_click_until_gone_js(action.selector, action.max_iterations))
+            if not action.selector and not action.text:
+                raise ValueError("click_until_gone requires a selector or text")
+            js_snippets.append(
+                _click_until_gone_js(action.selector, action.text, action.max_iterations)
+            )
         elif action.kind == "wait_for":
             expr = _wait_for_expr(action)
             if expr is None:

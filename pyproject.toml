@@ -3,6 +3,8 @@
 
 [tool.uv.workspace]
 members = ["packages/*", "workflows/*", "apps/*"]
+# apps/web is a Node project (package.json), not a Python member.
+exclude = ["apps/web"]
 
 [tool.uv.sources]
 workflow-lab = { workspace = true }

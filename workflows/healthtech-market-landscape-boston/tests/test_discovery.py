@@ -11,7 +11,7 @@ from healthtech_market_landscape_boston.context import (
     STORAGE_ROOT_VAR,
     Context,
 )
-from healthtech_market_landscape_boston.discovery.graph import graph
+from healthtech_market_landscape_boston.discovery.graph import build_graph
 from healthtech_market_landscape_boston.discovery.nodes import normalize_domain, normalize_name
 from healthtech_market_landscape_boston.discovery.sources import SOURCES
 from healthtech_market_landscape_boston.models import (
@@ -23,6 +23,7 @@ from healthtech_market_landscape_boston.models import (
 )
 
 DAY1, DAY2 = date(2026, 11, 25), date(2026, 12, 1)
+graph = build_graph(firms=[])  # reports only; the VC nodes are tested in test_vc_scrape.py
 INCUMBENT = {
     "name": "Acme Health",
     "website": "https://www.acme.org",

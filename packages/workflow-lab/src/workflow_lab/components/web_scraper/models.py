@@ -13,10 +13,11 @@ OutputFormat = Literal["markdown", "html", "screenshot"]
 class Action:
     """A browser interaction to run before capturing the page."""
 
-    kind: Literal["scroll_to_bottom", "click_until_gone", "wait_for"]
+    kind: Literal["scroll_to_bottom", "scroll_until_stable", "click_until_gone", "wait_for"]
     selector: str | None = None  # CSS selector (click_until_gone, wait_for)
+    text: str | None = None  # visible label to click, e.g. "Load more" (click_until_gone)
     js: str | None = None  # JS condition (wait_for)
-    max_iterations: int = 20  # safety cap for click_until_gone
+    max_iterations: int = 20  # safety cap for click_until_gone and scroll_until_stable
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,156 @@
+# Investors whose portfolio pages Discovery scrapes: VC firms, accelerators and corporate
+# venture arms. The scrape_vc node runs once per entry. Hand-curated; every URL was checked with
+# the web_scraper component (local browser) in December 2026.
+#
+#   firm_name  display name; its slug names the snapshots and the source (vc_<slug>)
+#   urls       one or more pages listing companies. Several URLs = pagination across URLs.
+#   focus      health_only: keep every company. multi_sector: keep only health companies.
+#   actions    browser steps on every URL (pagination within a page), as web_scraper Actions:
+#              scroll_until_stable, scroll_to_bottom, click_until_gone (selector and/or text),
+#              wait_for. max_iterations caps clicks or scrolls.
+#   chunk_chars  page text per LLM call (default 2000). Lower it for dense lists of names, where
+#              one chunk holds so many companies that the reply runs past the output limit.
+#   notes      page quirks
+#
+# Check robots.txt and the terms of use before adding a site.
+
+# --- Health-focused VCs ---
+
+- firm_name: Define Ventures
+  urls: [https://www.definevc.com/partners]
+  focus: health_only
+  notes: Portfolio is called Partner Companies; /portfolio is a 404. Name and one-line description per company.
+
+- firm_name: LRVHealth
+  urls: [https://lrvhealth.com/portfolio]
+  focus: health_only
+  notes: Logo, name and exit status per company. Boston, MA.
+
+- firm_name: Flare Capital Partners
+  urls: [https://www.flarecapital.com/companies/core-investments/]
+  focus: health_only
+  notes: /portfolio is blocked by anti-bot protection; this page loads with the local browser. Boston, MA.
+
+- firm_name: 7wireVentures
+  urls: [https://www.7wireventures.com/portfolio/]
+  focus: health_only
+  notes: Name and one-line description per company.
+
+- firm_name: Town Hall Ventures
+  urls: [https://www.townhallventures.com/portfolio]
+  focus: health_only
+  notes: Squarespace page; description and status (Current or Exited) per company.
+
+- firm_name: Transformation Capital
+  urls: [https://transformcap.com/partner-companies]
+  focus: health_only
+  notes: Portfolio is called Partner Companies; /portfolio is a 404. Boston, MA.
+
+# --- VCs with a health practice ---
+
+- firm_name: General Catalyst
+  urls: [https://www.generalcatalyst.com/portfolio]
+  focus: multi_sector
+  actions:
+    - {kind: click_until_gone, selector: a.w-pagination-next, max_iterations: 40}
+  notes: All sectors. The ?page=N links return page 1, so the Next button is clicked instead (112 -> 628 companies). Cambridge, MA.
+
+- firm_name: a16z Bio + Health
+  urls: [https://a16z.com/bio-health/]
+  focus: multi_sector
+  notes: Portfolio section is a handful of logos; names come from image alt text. Weak source.
+
+- firm_name: Oak HC/FT
+  urls: [https://www.oakhcft.com/portfolio]
+  focus: multi_sector
+  notes: Healthcare and fintech. Every tab is in the page HTML (clicking load more adds nothing).
+
+- firm_name: .406 Ventures
+  urls: [https://www.406ventures.com/companies/]
+  focus: multi_sector
+  notes: Healthcare, data + AI and cybersecurity; each company is tagged with its area. Boston, MA.
+
+- firm_name: F-Prime Capital
+  urls:
+    - https://www.fprimecapital.com/portfolio/healthtech-services/
+    - https://www.fprimecapital.com/portfolio/life-sciences/
+  focus: multi_sector
+  notes: Sector filter pages. Cambridge, MA.
+
+- firm_name: Polaris Partners
+  urls: [https://polarispartners.com/companies-list/]
+  focus: multi_sector
+  notes: Plain list of names only (no links or descriptions), mostly biotech and tech. Boston, MA.
+
+- firm_name: GV
+  urls: [https://www.gv.com/portfolio]
+  focus: multi_sector
+  chunk_chars: 800
+  notes: Alphabet's venture arm. Plain alphabetical list of names only, one per line; 2000-character chunks (~100 names) made replies too long.
+
+- firm_name: Khosla Ventures
+  urls:
+    - https://www.khoslaventures.com/category/digital-health
+    - https://www.khoslaventures.com/category/med-tech-and-diagnostics
+    - https://www.khoslaventures.com/category/therapeutics
+  focus: multi_sector
+  notes: Health category pages. Description and website per company.
+
+- firm_name: Bessemer Venture Partners
+  urls: [https://www.bvp.com/healthcare]
+  focus: multi_sector
+  actions:
+    - {kind: click_until_gone, text: Load more, max_iterations: 40}
+  notes: Healthcare practice page. The Load More button has no stable class, so it is matched by text (24 -> 68 companies).
+
+- firm_name: Underscore VC
+  urls: [https://underscore.vc/portfolio/]
+  focus: multi_sector
+  notes: All sectors; description, founders and website per company. Boston, MA.
+
+# --- Accelerators ---
+
+- firm_name: Y Combinator
+  urls: ["https://www.ycombinator.com/companies?industry=Healthcare"]
+  focus: multi_sector
+  actions:
+    - {kind: scroll_until_stable, max_iterations: 60}
+  chunk_chars: 6000
+  notes: Healthcare filter in the URL; infinite scroll (715 of 715 loaded in about a minute). The page text is long (about 350 characters of links per company), so chunks are larger. Includes some non-health companies tagged Healthcare.
+
+- firm_name: Techstars
+  urls: [https://www.techstars.com/portfolio]
+  focus: multi_sector
+  notes: Only the first 24 of about 5,700 companies load; the vertical filter has no URL. Pagination not solved yet.
+
+- firm_name: 500 Global
+  urls: [https://500.co/portfolio]
+  focus: multi_sector
+  notes: Logos only, with no company names in the page text. Weakest source; expect few or no rows.
+
+# --- Corporate and payer venture arms ---
+
+- firm_name: Optum Ventures
+  urls: [https://www.optumventures.com/portfolio]
+  focus: health_only
+  notes: Corporate VC of Optum (UnitedHealth Group). Descriptions and websites; names mostly only in logos (clicking load more adds nothing).
+
+- firm_name: CVS Health Ventures
+  urls: [https://www.cvshealthventures.com/portfolio.html]
+  focus: health_only
+  notes: Name, description, CEO, location and website per company.
+
+- firm_name: Kaiser Permanente Ventures
+  urls: [https://www.kpventures.com/portfolio/]
+  focus: health_only
+  notes: Description and website per company.
+
+- firm_name: The Cigna Group Ventures
+  urls: [https://cignaventures.com/portfolio/]
+  focus: health_only
+  notes: Blocked by anti-bot protection with the local browser; needs use_unlocker (Bright Data). Contents not checked.
+
+- firm_name: Blue Venture Fund
+  urls: [https://blueventurefund.com/portfolio]
+  focus: health_only
+  notes: Fund of the Blue Cross Blue Shield companies, managed by Sandbox Industries. One entry per company.

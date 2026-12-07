@@ -1,0 +1,64 @@
+"""Components routes read the real `workflow_lab.components` package."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from workflow_lab_api.components.catalog import extra_name, summary_line
+from workflow_lab_api.contracts.components import (
+    ComponentDetail,
+    ComponentEvals,
+    ComponentSummary,
+)
+from workflow_lab_api.main import app
+
+client = TestClient(app)
+
+
+def test_lists_every_component():
+    components = [ComponentSummary.model_validate(c) for c in client.get("/api/components").json()]
+    by_name = {c.name: c for c in components}
+    assert set(by_name) == {"db", "storage", "text_to_structured_data", "web_scraper"}
+    assert by_name["text_to_structured_data"].extra == "llm"
+    assert by_name["web_scraper"].extra == "scraper"
+    assert all(c.summary.endswith(".") for c in components)
+
+
+def test_detail_has_readme_spec_and_signatures():
+    detail = ComponentDetail.model_validate(client.get("/api/components/storage").json())
+    assert detail.extra == "storage"
+    assert detail.readme.startswith("# storage")
+    assert detail.spec.startswith("# storage")
+    sigs = {s.name: s for s in detail.signatures}
+    assert "Storage" in sigs
+    # self dropped, string annotations unquoted
+    assert sigs["Storage.write_text"].signature == "(path: str, text: str) -> None"
+    assert "PathEscapesRootError" not in sigs  # exceptions skipped
+
+
+def test_async_methods_and_functions():
+    detail = ComponentDetail.model_validate(client.get("/api/components/web_scraper").json())
+    sigs = {s.name: s.signature for s in detail.signatures}
+    assert sigs["Scraper.fetch"].startswith("async (")
+    detail = ComponentDetail.model_validate(
+        client.get("/api/components/text_to_structured_data").json()
+    )
+    assert "extract" in {s.name for s in detail.signatures}
+
+
+def test_evals_not_built():
+    evals = ComponentEvals.model_validate(client.get("/api/components/db/evals").json())
+    assert evals.status == "not_built"
+    assert evals.results == []
+    assert "evals/" in evals.message
+
+
+@pytest.mark.parametrize("path", ["/api/components/nope", "/api/components/nope/evals"])
+def test_unknown_ids_404(path):
+    assert client.get(path).status_code == 404
+
+
+def test_summary_line_and_extra():
+    readme = "# x\n\nFirst sentence here. Second\nsentence.\n\nInstall: `uv sync --extra db`."
+    assert summary_line(readme) == "First sentence here."
+    assert extra_name(readme) == "db"
+    assert extra_name("# x\n\nNo extras.") is None
