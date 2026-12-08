@@ -1,103 +1,83 @@
-// A workflow's dashboard: KPI cards on top, then charts, tables and Markdown, from the API's
+// A workflow's dashboard: a strip of figures, then charts, tables and Markdown, from the API's
 // per-workflow config. A widget whose table or file doesn't exist yet shows its error.
 
 import { useDashboard, type BarWidget, type KpiWidget, type MarkdownWidget, type TableWidget, type Widget } from "@/api/workflows"
+import { CollapsibleMarkdown } from "@/components/Markdown"
+import { ErrorText, Quiet, Strip, WarnText } from "@/components/ui"
 import { BarChart } from "@/components/tremor/BarChart"
-import { Card } from "@/components/tremor/Card"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRoot,
-  TableRow,
-} from "@/components/tremor/Table"
 
+import { DataTable } from "./DataTable"
 import { formatCell, formatNumber, humanize } from "./format"
-import { Markdown } from "./Markdown"
 
 export function Dashboard({ workflowId }: { workflowId: string }) {
   const dashboard = useDashboard(workflowId)
 
-  if (dashboard.isPending) return <p className="text-sm text-gray-500">Loading dashboard…</p>
-  if (dashboard.error) return <p className="text-sm text-red-600">{dashboard.error.message}</p>
+  if (dashboard.isPending) return <Quiet>Loading the dashboard…</Quiet>
+  if (dashboard.error) return <ErrorText>{dashboard.error.message}</ErrorText>
 
   const widgets = dashboard.data.widgets
   if (widgets.length === 0) {
-    return <p className="text-sm text-gray-500">No dashboard configured for this workflow; browse its tables below.</p>
+    return <Quiet>No dashboard is set up for this workflow. Its tables are below.</Quiet>
   }
   const kpis = widgets.filter((w): w is KpiWidget => w.kind === "kpi")
   const panels = widgets.filter((w) => w.kind !== "kpi")
 
   return (
-    <div className="space-y-4">
+    <div>
       {kpis.length > 0 && (
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {kpis.map((kpi) => (
-            <KpiCard key={kpi.title} widget={kpi} />
-          ))}
-        </dl>
+        <Strip
+          ruled={false}
+          cells={kpis.map((k) => ({
+            key: k.title,
+            label: k.title,
+            value: formatNumber(k.value, true),
+            detail: k.error ? <span className="text-warn">{k.error}</span> : k.detail || undefined,
+          }))}
+        />
       )}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {panels.map((widget) => (
-          <Panel key={widget.title} widget={widget} />
-        ))}
-      </div>
+      {panels.map((widget) => (
+        <Panel key={widget.title} widget={widget} />
+      ))}
     </div>
   )
 }
 
-function KpiCard({ widget }: { widget: KpiWidget }) {
-  return (
-    <Card className="p-4">
-      <dt className="text-sm text-gray-500 dark:text-gray-500">{widget.title}</dt>
-      <dd className="mt-1 text-2xl font-semibold text-gray-900 tabular-nums dark:text-gray-50">
-        {formatNumber(widget.value, true)}
-      </dd>
-      {widget.error ? (
-        <p className="mt-1 text-xs text-amber-600 dark:text-amber-500">{widget.error}</p>
-      ) : (
-        widget.detail && <p className="mt-1 text-xs text-gray-500">{widget.detail}</p>
-      )}
-    </Card>
-  )
-}
-
 function Panel({ widget }: { widget: Exclude<Widget, KpiWidget> }) {
-  // Tables and documents read better full width.
-  const wide = widget.kind === "table" || widget.kind === "markdown"
   return (
-    <Card className={wide ? "xl:col-span-2" : undefined}>
-      <h3 className="text-sm font-medium text-gray-900 dark:text-gray-50">{widget.title}</h3>
-      <div className="mt-4">
-        {widget.error ? (
-          <p className="text-sm text-amber-600 dark:text-amber-500">{widget.error}</p>
-        ) : widget.kind === "bar" ? (
-          <BarPanel widget={widget} />
-        ) : widget.kind === "table" ? (
-          <TablePanel widget={widget} />
-        ) : (
-          <MarkdownPanel widget={widget} />
+    <div className="mt-10">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h3 className="font-display text-name font-extrabold">{widget.title}</h3>
+        {widget.kind === "markdown" && widget.source && (
+          <span className="font-mono text-[13px] text-quiet">{widget.source}</span>
         )}
       </div>
-    </Card>
+      {widget.error ? (
+        <WarnText>{widget.error}</WarnText>
+      ) : widget.kind === "bar" ? (
+        <BarPanel widget={widget} />
+      ) : widget.kind === "table" ? (
+        <TablePanel widget={widget} />
+      ) : (
+        <MarkdownPanel widget={widget} />
+      )}
+    </div>
   )
 }
 
 function BarPanel({ widget }: { widget: BarWidget }) {
-  if (widget.data.length === 0) return <p className="text-sm text-gray-500">No rows yet.</p>
+  if (widget.data.length === 0) return <Quiet>No rows yet.</Quiet>
   const vertical = widget.layout === "vertical"
   return (
     <BarChart
       data={widget.data}
       index={widget.index}
       categories={widget.categories}
+      colors={["ink", "link", "quiet"]}
       layout={widget.layout}
       type={widget.stacked ? "stacked" : "default"}
       showLegend={widget.categories.length > 1}
       allowDecimals={false}
-      yAxisWidth={vertical ? 160 : 40}
+      yAxisWidth={vertical ? 180 : 40}
       valueFormatter={(v) => formatNumber(v, true)}
       // Horizontal bars need room for every category label.
       style={vertical ? { height: Math.max(160, widget.data.length * 28 + 40) } : undefined}
@@ -107,40 +87,21 @@ function BarPanel({ widget }: { widget: BarWidget }) {
 }
 
 function TablePanel({ widget }: { widget: TableWidget }) {
-  if (widget.rows.length === 0) return <p className="text-sm text-gray-500">No rows yet.</p>
+  if (widget.rows.length === 0) return <Quiet>No rows yet.</Quiet>
   return (
-    <TableRoot>
-      <Table>
-        <TableHead>
-          <TableRow>
-            {widget.columns.map((c) => (
-              <TableHeaderCell key={c}>{humanize(c)}</TableHeaderCell>
-            ))}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {widget.rows.map((row, i) => (
-            <TableRow key={i}>
-              {widget.columns.map((c) => (
-                <TableCell key={c} className="max-w-md truncate" title={formatCell(row[c])}>
-                  {formatCell(row[c])}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableRoot>
+    <DataTable
+      columns={widget.columns.map((c) => ({ key: c, label: humanize(c) }))}
+      rows={widget.rows}
+      cell={(row, key) => formatCell(row[key])}
+      maxCellWidth="max-w-md"
+    />
   )
 }
 
 function MarkdownPanel({ widget }: { widget: MarkdownWidget }) {
   return (
-    <>
-      {widget.source && <p className="mb-3 text-xs text-gray-500">{widget.source}</p>}
-      <div className="max-h-[32rem] overflow-y-auto pr-2">
-        <Markdown>{widget.content}</Markdown>
-      </div>
-    </>
+    <div className="border-t border-ink pt-4">
+      <CollapsibleMarkdown more="Show the whole digest">{widget.content}</CollapsibleMarkdown>
+    </div>
   )
 }

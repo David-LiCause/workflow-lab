@@ -1,0 +1,376 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T13:00:00Z",
+  "title": "Design System: workflow-lab",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Marker Yellow",
+        "canonical": "#ffef3b",
+        "tonalRamp": [
+          "#3d3800",
+          "#5e5700",
+          "#857b00",
+          "#b0a300",
+          "#dccc0a",
+          "#ffef3b",
+          "#fff58a",
+          "#fffbd1"
+        ]
+      },
+      "link": {
+        "role": "secondary",
+        "displayName": "Signal Blue",
+        "canonical": "#1f35ff",
+        "tonalRamp": [
+          "#0a1166",
+          "#101c99",
+          "#1626cc",
+          "#1f35ff",
+          "#4d5fff",
+          "#808cff",
+          "#b3baff",
+          "#e0e3ff"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#262626",
+          "#404040",
+          "#737373",
+          "#a1a1a1",
+          "#e5e5e5",
+          "#fafafa",
+          "#ffffff"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Bench Grey",
+        "canonical": "#f4f4f4",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#262626",
+          "#404040",
+          "#737373",
+          "#a1a1a1",
+          "#e5e5e5",
+          "#f4f4f4",
+          "#fafafa"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink Black",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#000000",
+          "#0a0a0a",
+          "#171717",
+          "#262626",
+          "#404040",
+          "#525252",
+          "#737373",
+          "#a1a1a1"
+        ]
+      },
+      "quiet": {
+        "role": "neutral",
+        "displayName": "Pencil Grey",
+        "canonical": "#555555",
+        "tonalRamp": [
+          "#171717",
+          "#262626",
+          "#404040",
+          "#555555",
+          "#737373",
+          "#a1a1a1",
+          "#d4d4d4",
+          "#f5f5f5"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e6e6e6",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#737373",
+          "#a1a1a1",
+          "#d4d4d4",
+          "#e6e6e6",
+          "#f5f5f5",
+          "#fafafa"
+        ]
+      },
+      "on-accent": {
+        "role": "neutral",
+        "displayName": "On-Accent Black",
+        "canonical": "#000000"
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Alarm Red",
+        "canonical": "#b00020",
+        "tonalRamp": [
+          "#3d000b",
+          "#610012",
+          "#8a001a",
+          "#b00020",
+          "#d6334f",
+          "#e8707f",
+          "#f4adb5",
+          "#fbe3e6"
+        ]
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Ochre",
+        "canonical": "#8a5a00",
+        "tonalRamp": [
+          "#2e1e00",
+          "#4d3200",
+          "#6b4600",
+          "#8a5a00",
+          "#b07a1f",
+          "#d1a256",
+          "#e8cb96",
+          "#f7ecd6"
+        ]
+      },
+      "chart-grey": {
+        "role": "neutral",
+        "displayName": "Chart Grey",
+        "canonical": "#737373",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#262626",
+          "#404040",
+          "#525252",
+          "#737373",
+          "#a1a1a1",
+          "#d4d4d4",
+          "#f5f5f5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The record's name, once per page; 36px/40px below sm. Component names set in Geist Mono here."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Section headings, always over the 2px ink rule."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "The value in a strip cell, tabular."
+      },
+      "logo": {
+        "displayName": "Logo",
+        "purpose": "The workflow-lab wordmark in the header."
+      },
+      "name": {
+        "displayName": "Name",
+        "purpose": "Dashboard widget titles, notice titles, Markdown h2."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "The record's description under the fact line, max 52ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Tables, Markdown, docs, quiet/error/warn lines."
+      },
+      "fact": {
+        "displayName": "Fact",
+        "purpose": "The mono fact line under the heading, signatures, code."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Mono uppercase labels: rail lists, strip cells, table headers, search kinds."
+      }
+    },
+    "shadows": [
+      {
+        "name": "menu-float",
+        "value": "0 12px 32px rgb(0 0 0 / 0.12)",
+        "purpose": "Only on the search results menu, the one floating surface."
+      }
+    ],
+    "focus": [
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid var(--color-link); outline-offset: 2px",
+        "purpose": "Global :focus-visible ring."
+      },
+      {
+        "name": "search-focus",
+        "value": "outline: 2px solid var(--color-ink)",
+        "purpose": "Search fields on focus."
+      }
+    ],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Strip of cells",
+      "kind": "custom",
+      "refersTo": "strip-cell",
+      "description": "Equal cells under a 2px ink rule: mono label, extrabold figure, detail line. Two columns below 640px, one row from 640px up. Static for KPI figures; buttons or links for choices, the chosen one on yellow.",
+      "html": "<div class=\"ds-strip\"><button class=\"ds-cell ds-cell-chosen\" aria-pressed=\"true\"><span class=\"ds-cell-label\">papers</span><span class=\"ds-cell-value\">1,284</span><span class=\"ds-cell-detail\">rows · 12 columns</span></button><button class=\"ds-cell\" aria-pressed=\"false\"><span class=\"ds-cell-label\">digests</span><span class=\"ds-cell-value\">36</span><span class=\"ds-cell-detail\">rows · 5 columns</span></button><button class=\"ds-cell\" aria-pressed=\"false\"><span class=\"ds-cell-label\">authors</span><span class=\"ds-cell-value\">4,902</span><span class=\"ds-cell-detail\">rows · 3 columns</span></button></div>",
+      "css": ".ds-strip { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid var(--color-ink, #000); border-bottom: 1px solid var(--color-rule, #e6e6e6); } .ds-cell { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; padding: 12px 14px; text-align: left; background: var(--color-ground, #fff); color: var(--color-ink, #000); border: 0; cursor: pointer; font: inherit; } .ds-cell:nth-child(even) { border-left: 1px solid var(--color-rule, #e6e6e6); } .ds-cell:nth-child(n+3) { border-top: 1px solid var(--color-rule, #e6e6e6); } @media (min-width: 640px) { .ds-strip { display: flex; overflow-x: auto; } .ds-cell { min-width: 128px; } .ds-cell:nth-child(n+3) { border-top: 0; } .ds-cell + .ds-cell { border-left: 1px solid var(--color-rule, #e6e6e6); } } .ds-cell:hover { background: var(--color-surface, #f4f4f4); } .ds-cell:focus-visible { outline: 2px solid var(--color-link, #1f35ff); outline-offset: 2px; } .ds-cell-label { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-quiet, #555); } .ds-cell-value { font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 26px; line-height: 32px; font-weight: 800; font-variant-numeric: tabular-nums; } .ds-cell-detail { font-size: 12px; line-height: 16px; color: var(--color-quiet, #555); } .ds-cell-chosen, .ds-cell-chosen:hover { background: var(--color-accent, #ffef3b); color: var(--color-on-accent, #000); } .ds-cell-chosen .ds-cell-label, .ds-cell-chosen .ds-cell-detail { color: var(--color-on-accent, #000); }"
+    },
+    {
+      "name": "Rail list",
+      "kind": "nav",
+      "refersTo": "rail-item",
+      "description": "A mono label, then records as hairline-ruled rows; the current one on yellow.",
+      "html": "<nav class=\"ds-rail\" aria-label=\"Workflows\"><span class=\"ds-rail-label\">Workflows</span><ul><li><a href=\"#\" class=\"ds-rail-item ds-rail-current\" aria-current=\"page\">health-ai-research-digest</a></li><li><a href=\"#\" class=\"ds-rail-item\">healthtech-news-events</a></li><li><a href=\"#\" class=\"ds-rail-item\">healthtech-market-landscape-boston</a></li></ul></nav>",
+      "css": ".ds-rail { display: flex; flex-direction: column; gap: 10px; width: 248px; } .ds-rail-label { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-quiet, #555); } .ds-rail ul { list-style: none; margin: 0; padding: 0; } .ds-rail li { border-bottom: 1px solid var(--color-rule, #e6e6e6); } .ds-rail-item { display: block; margin: 4px -8px; padding: 8px; border-radius: 6px; font-size: 15px; line-height: 20px; color: var(--color-ink, #000); text-decoration: none; overflow-wrap: anywhere; } .ds-rail-item:hover { background: var(--color-surface, #f4f4f4); } .ds-rail-item:focus-visible { outline: 2px solid var(--color-link, #1f35ff); outline-offset: 2px; } .ds-rail-current, .ds-rail-current:hover { background: var(--color-accent, #ffef3b); color: var(--color-on-accent, #000); font-weight: 600; }"
+    },
+    {
+      "name": "Page heading",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "The record's name at display size with its count at the right, the mono fact line below, then the lede.",
+      "html": "<div class=\"ds-head\"><div class=\"ds-head-row\"><h1 class=\"ds-head-title\">health-ai-research-digest</h1><p class=\"ds-head-count\"><strong>3 tables</strong> · 6,222 rows</p></div><p class=\"ds-facts\"><span>workflows/health_ai_research_digest</span><span>graph digest</span></p><p class=\"ds-lede\">Turns the week's arXiv papers into a structured digest.</p></div>",
+      "css": ".ds-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; } .ds-head-title { margin: 0; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 56px; line-height: 56px; font-weight: 800; letter-spacing: -0.04em; color: var(--color-ink, #000); overflow-wrap: anywhere; } .ds-head-count { margin: 0 0 6px; font-size: 16px; flex-shrink: 0; } .ds-head-count strong { font-weight: 600; } .ds-facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 0; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; color: var(--color-quiet, #555); } .ds-lede { margin: 16px 0 0; max-width: 52ch; font-size: 18px; line-height: 28px; }"
+    },
+    {
+      "name": "Section",
+      "kind": "custom",
+      "refersTo": "section",
+      "description": "Extrabold heading with a quiet aside on the baseline, over a 2px ink rule.",
+      "html": "<section class=\"ds-section\"><div class=\"ds-section-head\"><h2>Tables</h2><span>Read-only, from the workflow's database</span></div><div class=\"ds-section-body\"><p>Content</p></div></section>",
+      "css": ".ds-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 24px; padding-bottom: 16px; } .ds-section-head h2 { margin: 0; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 28px; line-height: 32px; font-weight: 800; letter-spacing: -0.02em; } .ds-section-head span { font-size: 16px; color: var(--color-quiet, #555); } .ds-section-body { border-top: 2px solid var(--color-ink, #000); }"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "Grey 44px field with an inset search icon; 2px ink outline on focus.",
+      "html": "<div class=\"ds-search\"><svg class=\"ds-search-icon\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M18.031 16.617l4.283 4.282-1.415 1.415-4.282-4.283A8.96 8.96 0 0 1 11 20c-4.968 0-9-4.032-9-9s4.032-9 9-9 9 4.032 9 9a8.96 8.96 0 0 1-1.969 5.617zm-2.006-.742A6.977 6.977 0 0 0 18 11c0-3.868-3.133-7-7-7-3.868 0-7 3.132-7 7 0 3.867 3.132 7 7 7a6.977 6.977 0 0 0 4.875-1.975l.15-.15z\"/></svg><input type=\"search\" class=\"ds-search-input\" placeholder=\"Search workflows and components\" aria-label=\"Search workflows and components\"></div>",
+      "css": ".ds-search { position: relative; } .ds-search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--color-ink, #000); pointer-events: none; } .ds-search-input { width: 100%; height: 44px; padding: 0 16px 0 42px; border: 0; border-radius: 8px; background: var(--color-surface, #f4f4f4); color: var(--color-ink, #000); font: inherit; font-size: 16px; } .ds-search-input::placeholder { color: var(--color-quiet, #555); } .ds-search-input:focus { outline: 2px solid var(--color-ink, #000); }"
+    },
+    {
+      "name": "Header tab",
+      "kind": "nav",
+      "refersTo": "nav-tab-current",
+      "description": "A line icon over a small label; the current tab's label on a yellow chip. Below 640px labels hide and the current icon sits on a 4px yellow chip.",
+      "html": "<nav class=\"ds-tabs\"><a href=\"#\" class=\"ds-tab\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" d=\"M4 4h6v6H4zM14 14h6v6h-6zM7 10v4a3 3 0 0 0 3 3h4\"/></svg><span>Workflows</span></a><a href=\"#\" class=\"ds-tab\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" d=\"M12 3l9 5-9 5-9-5zM3 13l9 5 9-5\"/></svg><span>Components</span></a></nav>",
+      "css": ".ds-tabs { display: flex; gap: 32px; } .ds-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--color-ink, #000); text-decoration: none; } .ds-tab span { padding: 0 4px; border-radius: 2px; font-size: 14px; font-weight: 500; } .ds-tab:hover span { color: var(--color-link, #1f35ff); } .ds-tab[aria-current='page'] span, .ds-tab[aria-current='page']:hover span { background: var(--color-accent, #ffef3b); color: var(--color-on-accent, #000); } .ds-tab:focus-visible { outline: 2px solid var(--color-link, #1f35ff); outline-offset: 2px; } .ds-tab svg { padding: 2px; border-radius: 4px; } @media (max-width: 639px) { .ds-tab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .ds-tab[aria-current='page'] svg { background: var(--color-accent, #ffef3b); } }"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Mono label on yellow: a component's extra, a passing eval.",
+      "html": "<span class=\"ds-tag\">browser</span> <span class=\"ds-tag\">Pass</span>",
+      "css": ".ds-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 2px; background: var(--color-accent, #ffef3b); color: var(--color-on-accent, #000); font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }"
+    },
+    {
+      "name": "Text button",
+      "kind": "button",
+      "refersTo": "text-button",
+      "description": "An action that reads as a link; the system has no filled button.",
+      "html": "<button type=\"button\" class=\"ds-textbtn\">Show the whole README</button> <button type=\"button\" class=\"ds-textbtn\" disabled>Previous page</button>",
+      "css": ".ds-textbtn { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-weight: 500; color: var(--color-link, #1f35ff); text-decoration: underline; text-underline-offset: 3px; } .ds-textbtn:hover { text-decoration: none; } .ds-textbtn:focus-visible { outline: 2px solid var(--color-link, #1f35ff); outline-offset: 2px; } .ds-textbtn:disabled { cursor: default; color: var(--color-quiet, #555); text-decoration: none; }"
+    },
+    {
+      "name": "Data table",
+      "kind": "custom",
+      "refersTo": "body",
+      "description": "Mono column labels over an ink rule, hairline-ruled rows, tabular figures, grey on hover. A lead column (first of title, name, *_id, id), when found, moves to the front, sticky and semibold. A 48px right-edge fade shows while columns are hidden to the right.",
+      "html": "<div class=\"ds-table-wrap ds-more-right\"><div class=\"ds-table-scroll\"><table class=\"ds-table ds-table-lead\"><thead><tr><th>title</th><th>score</th><th>published</th><th>source</th><th>authors</th></tr></thead><tbody><tr><td>Clinical notes summarization</td><td>0.82</td><td>2026-12-01</td><td>arxiv</td><td>Ahmed, Chen, Ruiz</td></tr><tr><td>Retrieval for radiology reports</td><td>0.77</td><td>2026-11-29</td><td>arxiv</td><td>Okafor, Lind</td></tr></tbody></table></div></div>",
+      "css": ".ds-table-wrap { position: relative; } .ds-table-scroll { overflow-x: auto; } .ds-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-table th { padding: 10px 24px 10px 0; border-bottom: 1px solid var(--color-ink, #000); font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-quiet, #555); vertical-align: bottom; } .ds-table td { padding: 10px 24px 10px 0; border-bottom: 1px solid var(--color-rule, #e6e6e6); } .ds-table tbody tr:hover td { background: var(--color-surface, #f4f4f4); } .ds-table-lead th:first-child, .ds-table-lead td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-ground, #fff); } .ds-table-lead td:first-child { font-weight: 600; } .ds-table-lead tbody tr:hover td:first-child { background: var(--color-surface, #f4f4f4); } .ds-more-right::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 48px; pointer-events: none; background: linear-gradient(to right, rgb(255 255 255 / 0), var(--color-ground, #fff)); }"
+    },
+    {
+      "name": "Call-out",
+      "kind": "card",
+      "refersTo": "callout",
+      "description": "A grey box at the foot of a rail, or a notice for an unbuilt view.",
+      "html": "<div class=\"ds-callout\"><p class=\"ds-callout-title\">Runs aren't recorded yet</p><p class=\"ds-callout-body\">Run a workflow from the command line or LangGraph Studio. Its results show up here.</p></div>",
+      "css": ".ds-callout { padding: 16px; border-radius: 8px; background: var(--color-surface, #f4f4f4); max-width: 248px; } .ds-callout-title { margin: 0; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 16px; font-weight: 700; color: var(--color-ink, #000); } .ds-callout-body { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--color-quiet, #555); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Listings Board",
+    "overview": "The workbench reads like a classified-listings site whose listings happen to be your own workflows and components. A rail of records runs down the left; the chosen record gets one very large heading with its count at the right, a mono line of facts beneath it, a sentence of description, and then sections, each opened by an extrabold heading over a 2px black rule. Below the rule, things are either a strip of cells (figures, or choices) or ruled rows. Nothing is boxed for the sake of being boxed.\n\nThe page is white and the type is black. One saturated yellow does a single job: it marks what is chosen or flagged (the current tab, the chosen rail row, the chosen strip cell, a tag, the active search match, the graph's start and end, selected text). Link blue is reserved for links and focus. Grey is a soft surface for the few things that are genuinely a box (the search field, call-outs, the graph's backdrop, code) and a quiet colour for secondary text. The app is light only.\n\nThe world was pinned by the user from a music-listings redesign and adapted for an operating workbench: headings moved to Hanken Grotesk (the pinned source's grotesk read too much like a band site; Geist was tried and rejected as overused), the mono small-caps labels were kept, the strip of cells now carries KPI figures, the table chooser and the Info/Evals switch, the rail lists records rather than filters, and the kicker the source put above headings was dropped in favour of a fact line below. It refuses the SaaS dashboard shell: boxed KPI tiles, cards inside cards, sidebar chrome, tinted panels.",
+    "keyCharacteristics": [
+      "White ground, black ink, one yellow for \"chosen\", one blue for \"link\".",
+      "Hanken Grotesk extrabold with tight negative tracking for every heading and figure; system sans for reading; Geist Mono for labels, facts, code and component names.",
+      "Structure from rules, not boxes: 2px black under section headings, 1px #e6e6e6 between rows.",
+      "One reusable strip-of-cells pattern for figures and for choices.",
+      "Flat; the only shadow belongs to the search menu, which floats."
+    ],
+    "rules": [
+      {
+        "name": "The One Meaning Rule",
+        "body": "Yellow means chosen or flagged and nothing else; blue means link or focus and nothing else. Never use yellow as a highlight colour for emphasis, a background for a section, or a chart series.",
+        "section": "colors"
+      },
+      {
+        "name": "The Roles Not Shades Rule",
+        "body": "Pages use the named roles (`ground`, `surface`, `ink`, `quiet`, `rule`, `link`, `accent`), never raw hex or Tailwind palette steps. A restyle is an edit to the `@theme` block. The one sanctioned exception is the Mermaid theme, which needs literal values and mirrors the roles.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink-First Chart Rule",
+        "body": "Chart series go ink, then link blue, then Chart Grey (gray-500). No rainbow categorical palette, and no series lighter than gray-500.",
+        "section": "colors"
+      },
+      {
+        "name": "The Facts Below Rule",
+        "body": "Nothing sits above a heading. Context about a record (its folder, its graph id, its extra) goes in the mono fact line directly below it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Means Code Rule",
+        "body": "Component names, package paths, signatures and code set in Geist Mono; workflow names and prose do not.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rules Not Boxes Rule",
+        "body": "Group with a rule, not a container. A section is a heading over a 2px ink rule; a list is rows divided by 1px hairlines; a strip is cells divided by hairlines between a top rule and a bottom hairline. Grey boxes are only for inputs, call-outs, notices, code and the graph.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do mark exactly one chosen thing per group with the yellow accent and black type on it.",
+      "Do open every section with a section-size Hanken heading over a 2px ink rule.",
+      "Do reuse the strip of cells for any row of figures or any small set of mutually exclusive views.",
+      "Do put record context in the mono fact line below the heading.",
+      "Do use the named colour roles from `@theme` and the named type sizes (`text-display`, `text-section`, `text-name`, `text-logo`, `text-detail`, `text-label`); they are registered as font sizes with tailwind-merge in `lib/utils.ts`, so add any new size there too or a later colour class will drop it.",
+      "Do underline links in Signal Blue and keep the 2px blue focus ring.",
+      "Do keep the record's description to 52ch, other prose to 60ch, and tables to tabular figures."
+    ],
+    "donts": [
+      "Don't put a kicker, eyebrow or small label above a heading.",
+      "Don't box KPI figures as tiles or cards; they go in a strip.",
+      "Don't nest cards in cards or tint panels to group content; use rules.",
+      "Don't use yellow for emphasis or as a chart colour, or blue for anything that isn't a link or focus.",
+      "Don't add a dark theme or `dark:` styles; the app is light only.",
+      "Don't use raw hex or Tailwind palette steps (`blue-500`, `gray-600`) in pages.",
+      "Don't add shadows to static surfaces; only floating menus get the menu float.",
+      "Don't add filled buttons; actions are text buttons or strip cells."
+    ]
+  }
+}

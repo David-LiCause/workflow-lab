@@ -33,3 +33,9 @@ node_modules/
 # Extraction cache and OS files
 .cache/
 .DS_Store
+
+# Local-only: Vite cache, agent worktrees, Impeccable review captures and hook cache
+apps/web/.vite/
+.claude/worktrees/
+.impeccable/review/
+.impeccable/hook.cache.json
