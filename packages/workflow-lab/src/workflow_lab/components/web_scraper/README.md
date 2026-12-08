@@ -5,6 +5,12 @@ A local headless browser (Crawl4AI) goes first; if it fails or the page looks li
 page, the fetch escalates to a Bright Data Web Unlocker fallback. Rules are in
 [SPEC.md](SPEC.md).
 
+## Use cases
+
+- Fetch news sites, listing pages or company sites that need JavaScript, as Markdown ready for an LLM.
+- Get past bot checks by escalating to Bright Data only when the local browser fails.
+- Scroll or click "load more" before capturing the page, with page actions.
+
 ## Signature
 
 ```python

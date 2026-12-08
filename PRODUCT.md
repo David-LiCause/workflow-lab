@@ -36,8 +36,8 @@ A workbench over the builder's own repo, not a hosted orchestration platform: it
 ## Brand Commitments
 
 - Name: **workflow-lab**.
-- Visual direction (user-chosen and confirmed from screenshots, 2026-12-08): model the app on the StageHopper redesign in natea/newenglandmusic PR #165 (branch `change/redesign-screens-with-tailwind`, its `styles/tokens.css`): white ground, black ink, one yellow accent, blue underlined links, small mono caps labels, a header with search and icon links, a left rail beside each list, a large page heading with a count, a strip of choices, ruled rows. Not its older grey-paper look. Adapt, don't copy: workflow-lab's own name and copy, nothing of that site's branding.
-- Fonts (user delegated the choice, 2026-12-08): Hanken Grotesk for headings and names instead of StageHopper's Inter Tight, which read as a band site (Geist was tried first; the design checker flags it as overused); Geist Mono for labels; the system sans for body text.
+- Visual direction (user's request, 2026-12-08): a plain, default SaaS dashboard, styled after the Tremor "Dashboard" template the user supplied (project-docs/template-dashboard-main): white page, cool grey borders and text, indigo for links and what is chosen, cards with a light shadow, a fixed left sidebar with the two tabs, and each tab opening on a grid of cards. This replaces the earlier StageHopper-based look. Adapt, don't copy.
+- Fonts: Inter (the template's), with the system mono for code and paths.
 
 ## Evidence on Hand
 

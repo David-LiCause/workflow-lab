@@ -10,12 +10,12 @@ import { TextButton } from "@/components/ui"
 
 const components: Components = {
   h1: ({ node: _, ...props }) => (
-    <h1 className="mt-8 mb-2 font-display text-[24px]/8 font-extrabold tracking-[-0.02em] first:mt-0" {...props} />
+    <h1 className="mt-8 mb-2 text-xl font-semibold first:mt-0" {...props} />
   ),
   h2: ({ node: _, ...props }) => (
-    <h2 className="mt-7 mb-2 font-display text-name font-extrabold first:mt-0" {...props} />
+    <h2 className="mt-7 mb-2 text-base font-semibold first:mt-0" {...props} />
   ),
-  h3: ({ node: _, ...props }) => <h3 className="mt-5 mb-1.5 font-display text-[17px] font-bold first:mt-0" {...props} />,
+  h3: ({ node: _, ...props }) => <h3 className="mt-5 mb-1.5 text-sm font-semibold first:mt-0" {...props} />,
   h4: ({ node: _, ...props }) => <h4 className="mt-4 mb-1 font-semibold first:mt-0" {...props} />,
   p: ({ node: _, ...props }) => <p className="my-2.5 max-w-[60ch]" {...props} />,
   ul: ({ node: _, ...props }) => <ul className="my-2.5 max-w-[60ch] list-disc space-y-1 pl-5" {...props} />,
@@ -49,7 +49,7 @@ const components: Components = {
   ),
   th: ({ node: _, ...props }) => (
     <th
-      className="border-b-2 border-ink py-2 pr-5 align-bottom font-mono text-label font-normal tracking-[0.08em] text-quiet uppercase"
+      className="border-b border-rule py-2.5 pr-5 align-bottom text-sm font-semibold text-ink"
       {...props}
     />
   ),

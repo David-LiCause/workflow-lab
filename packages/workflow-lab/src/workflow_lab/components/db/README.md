@@ -3,6 +3,13 @@
 Store and read Pydantic rows in a SQL database through one small interface. SQLite today;
 Postgres later by changing only the URL. Rules are in [SPEC.md](SPEC.md).
 
+## Use cases
+
+- Save the rows a workflow produces (companies, papers, events) in a table keyed on a natural ID, so a
+  rerun updates rows instead of duplicating them.
+- Read those rows back in later nodes, in reports, or in this app's Tables view.
+- Start on a local SQLite file and move to Postgres by changing only `DATABASE_URL`.
+
 ## Signature
 
 ```python

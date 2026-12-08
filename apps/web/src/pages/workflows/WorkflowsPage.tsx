@@ -1,5 +1,5 @@
-// Workflows tab: the workflows in the rail; the chosen one's heading, dashboard, tables, graph and
-// README at the right.
+// Workflows tab: /workflows is a grid of cards, one per workflow; /workflows/<id> is that
+// workflow's page (heading, dashboard, tables, graph and README).
 
 import { useParams } from "react-router"
 
@@ -8,12 +8,12 @@ import { CollapsibleMarkdown } from "@/components/Markdown"
 import {
   Breadcrumbs,
   Callout,
+  Card,
+  CardGrid,
   ErrorText,
   FactLine,
   PageHead,
   Quiet,
-  RailLayout,
-  RailList,
   Section,
 } from "@/components/ui"
 
@@ -24,41 +24,52 @@ import { TableBrowser } from "./TableBrowser"
 
 export default function WorkflowsPage() {
   const { workflowId } = useParams()
+  return workflowId ? <WorkflowPage workflowId={workflowId} /> : <WorkflowIndex />
+}
+
+function WorkflowIndex() {
   const workflows = useWorkflows()
-  const selectedId = workflowId ?? workflows.data?.[0]?.id
-  const workflow = useWorkflow(selectedId)
-
-  const railFoot = (
-    <Callout title="Runs aren't recorded yet">
-      Run a workflow from the command line or LangGraph Studio (<code className="font-mono text-[13px]">make studio</code>
-      ). Its results show up here.
-    </Callout>
-  )
-
-  const rail = (
+  const count = workflows.data?.length
+  return (
     <>
-      <RailList
-        label="Workflows"
-        items={workflows.data?.map((w) => ({
-          key: w.id,
-          to: `/workflows/${w.id}`,
-          name: w.name,
-          current: w.id === selectedId,
-          title: w.description,
-        }))}
-      >
-        {workflows.isPending && <Quiet>Loading workflows…</Quiet>}
-        {workflows.error && <ErrorText>{workflows.error.message}</ErrorText>}
-      </RailList>
+      <PageHead title="Workflows" count={count !== undefined && `${count} workflow${count === 1 ? "" : "s"}`} />
+      <p className="mt-4 max-w-[65ch] text-sm/6 text-quiet">
+        Each one is a LangGraph graph under <code className="font-mono text-[0.9em]">workflows/</code>. Open one for
+        its dashboard, tables, graph and README.
+      </p>
+      {workflows.isPending && <Quiet>Loading workflows…</Quiet>}
+      {workflows.error && <ErrorText>{workflows.error.message}</ErrorText>}
+      {workflows.data && (
+        <CardGrid label="Workflows">
+          {workflows.data.map((w) => (
+            <Card
+              key={w.id}
+              to={`/workflows/${w.id}`}
+              name={w.name}
+              description={w.description}
+              foot={`workflows/${w.project}`}
+            />
+          ))}
+        </CardGrid>
+      )}
+      <div className="mt-10 max-w-md">
+        <Callout title="Runs aren't recorded yet">
+          Run a workflow from the command line or LangGraph Studio (
+          <code className="font-mono text-[13px]">make studio</code>). Its results show up here.
+        </Callout>
+      </div>
     </>
   )
+}
 
+function WorkflowPage({ workflowId }: { workflowId: string }) {
+  const workflow = useWorkflow(workflowId)
   return (
-    <RailLayout rail={rail} railFoot={railFoot}>
+    <>
       {workflow.error && <ErrorText>{workflow.error.message}</ErrorText>}
-      {selectedId && workflow.isPending && <Quiet>Loading the workflow…</Quiet>}
-      {selectedId && workflow.data && <WorkflowView workflowId={selectedId} workflow={workflow.data} />}
-    </RailLayout>
+      {workflow.isPending && <Quiet>Loading the workflow…</Quiet>}
+      {workflow.data && <WorkflowView workflowId={workflowId} workflow={workflow.data} />}
+    </>
   )
 }
 
@@ -84,7 +95,7 @@ function WorkflowView({ workflowId, workflow }: { workflowId: string; workflow: 
         }
       />
       <FactLine facts={[`workflows/${workflow.project}`, `graph ${workflow.id}`]} />
-      <p className="mt-4 max-w-[52ch] text-lg/7">{workflow.description}</p>
+      <p className="mt-4 max-w-[65ch] text-sm/6 text-quiet">{workflow.description}</p>
 
       <Section id="dashboard" title="Dashboard">
         <Dashboard workflowId={workflowId} />
@@ -93,7 +104,7 @@ function WorkflowView({ workflowId, workflow }: { workflowId: string; workflow: 
         <TableBrowser key={workflowId} workflowId={workflowId} tables={workflow.tables} />
       </Section>
       <Section id="graph" title="Graph">
-        <div className="mt-5 rounded-box bg-surface p-6">
+        <div className="mt-5 rounded-box border border-rule p-6 shadow-xs">
           {workflow.graph_mermaid ? (
             <MermaidGraph source={workflow.graph_mermaid} />
           ) : (

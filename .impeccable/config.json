@@ -8,6 +8,12 @@
         "value": "geist mono",
         "createdAt": "2026-12-08T13:48:44.460Z",
         "reason": "Pinned from the reference design (StageHopper PR #165 labels); code, signatures and figures are mono by nature"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-08T21:45:07.106Z",
+        "reason": "User asked to restyle the app as the Tremor dashboard template they supplied, which uses Inter (2026-12-08)"
       }
     ]
   }

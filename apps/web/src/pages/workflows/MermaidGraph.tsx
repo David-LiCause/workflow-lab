@@ -2,20 +2,20 @@
 
 import { useEffect, useId, useState } from "react"
 
-// Drawn in the app's roles (DESIGN.md): white nodes with black edges on the grey surface, and the
-// graph's start and end on the accent. Mermaid needs literal values, not CSS variables.
+// Drawn in the app's roles (DESIGN.md): white nodes with grey borders on a white card, and the
+// graph's start and end in indigo. Mermaid needs literal values, not CSS variables.
 const themeVariables = {
-  background: "#f4f4f4",
+  background: "#ffffff",
   primaryColor: "#ffffff",
-  primaryTextColor: "#000000",
-  primaryBorderColor: "#000000",
-  lineColor: "#555555",
-  fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
-  fontSize: "15px",
+  primaryTextColor: "#111827",
+  primaryBorderColor: "#d1d5db",
+  lineColor: "#9ca3af",
+  fontFamily: '"Inter", system-ui, sans-serif',
+  fontSize: "14px",
 }
 const themeCSS = `
   .node rect, .node polygon { stroke-width: 1.5px; }
-  [id*="__start__"] :is(rect, path), [id*="__end__"] :is(rect, path) { fill: #ffef3b !important; }
+  [id*="__start__"] :is(rect, path), [id*="__end__"] :is(rect, path) { fill: #eef2ff !important; stroke: #6366f1 !important; }
   .nodeLabel { font-weight: 500; }
 `
 

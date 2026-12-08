@@ -3,6 +3,13 @@
 Read, write and list files through one interface, rooted at a local path now and an `s3://` or
 `gs://` URL later. Switching is a config change. Rules are in [SPEC.md](SPEC.md).
 
+## Use cases
+
+- Keep a run's raw inputs, such as fetched pages and API responses, so a run can be replayed or
+  debugged.
+- Write outputs such as Markdown reports and digests, and list or load the latest one.
+- Start in a local folder and move to S3 or GCS by changing only the root URL.
+
 ## Signature
 
 ```python

@@ -46,7 +46,7 @@ function Panel({ widget }: { widget: Exclude<Widget, KpiWidget> }) {
   return (
     <div className="mt-10">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h3 className="font-display text-name font-extrabold">{widget.title}</h3>
+        <h3 className="text-name font-semibold">{widget.title}</h3>
         {widget.kind === "markdown" && widget.source && (
           <span className="font-mono text-[13px] text-quiet">{widget.source}</span>
         )}
@@ -72,7 +72,7 @@ function BarPanel({ widget }: { widget: BarWidget }) {
       data={widget.data}
       index={widget.index}
       categories={widget.categories}
-      colors={["ink", "link", "quiet"]}
+      colors={["blue", "cyan", "gray"]}
       layout={widget.layout}
       type={widget.stacked ? "stacked" : "default"}
       showLegend={widget.categories.length > 1}
@@ -100,7 +100,7 @@ function TablePanel({ widget }: { widget: TableWidget }) {
 
 function MarkdownPanel({ widget }: { widget: MarkdownWidget }) {
   return (
-    <div className="border-t border-ink pt-4">
+    <div className="rounded-box border border-rule p-6 shadow-xs">
       <CollapsibleMarkdown more="Show the whole digest">{widget.content}</CollapsibleMarkdown>
     </div>
   )

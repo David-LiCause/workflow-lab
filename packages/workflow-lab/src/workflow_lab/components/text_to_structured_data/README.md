@@ -4,6 +4,13 @@ Turn Markdown or plain text into validated Pydantic rows using an LLM. Works for
 row model. Rows that fail validation or have low confidence come back in `rejected` with the
 reason, not silently dropped. Rules are in [SPEC.md](SPEC.md).
 
+## Use cases
+
+- Turn scraped pages, abstracts or notes into typed rows (companies, events, paper findings) defined
+  by a Pydantic model.
+- Keep rows that fail validation or have low confidence, with the reason, so they can go to a review
+  queue instead of being lost.
+
 ## Signature
 
 ```python

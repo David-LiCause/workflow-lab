@@ -55,7 +55,7 @@ export function DataTable({
                 scope="col"
                 title={c.title}
                 className={cx(
-                  "border-b border-ink py-2.5 pr-6 align-bottom font-mono text-label font-normal tracking-[0.08em] text-quiet uppercase",
+                  "border-b border-rule py-3 pr-6 text-left align-bottom text-sm font-semibold text-ink",
                   lead && ci === 0 && "sticky left-0 z-10 bg-ground",
                 )}
               >
