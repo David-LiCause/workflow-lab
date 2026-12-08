@@ -2,7 +2,22 @@
 
 import { useEffect, useId, useState } from "react"
 
-const darkQuery = "(prefers-color-scheme: dark)"
+// Drawn in the app's roles (DESIGN.md): white nodes with black edges on the grey surface, and the
+// graph's start and end on the accent. Mermaid needs literal values, not CSS variables.
+const themeVariables = {
+  background: "#f4f4f4",
+  primaryColor: "#ffffff",
+  primaryTextColor: "#000000",
+  primaryBorderColor: "#000000",
+  lineColor: "#555555",
+  fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+  fontSize: "15px",
+}
+const themeCSS = `
+  .node rect, .node polygon { stroke-width: 1.5px; }
+  [id*="__start__"] :is(rect, path), [id*="__end__"] :is(rect, path) { fill: #ffef3b !important; }
+  .nodeLabel { font-weight: 500; }
+`
 
 export function MermaidGraph({ source }: { source: string }) {
   const id = `mermaid-${useId().replace(/[^a-zA-Z0-9]/g, "")}`
@@ -18,9 +33,12 @@ export function MermaidGraph({ source }: { source: string }) {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
-          theme: window.matchMedia(darkQuery).matches ? "dark" : "neutral",
+          theme: "base",
+          themeVariables,
+          themeCSS,
         })
-        const result = await mermaid.render(id, source)
+        // LangGraph adds its own node colours (classDef lines); drop them so the theme applies.
+        const result = await mermaid.render(id, source.replace(/^\s*classDef .*$/gm, ""))
         if (!cancelled) {
           setSvg(result.svg)
           setError(null)
@@ -34,8 +52,8 @@ export function MermaidGraph({ source }: { source: string }) {
     }
   }, [id, source])
 
-  if (error) return <p className="text-sm text-red-600">Couldn't draw the graph: {error}</p>
-  if (!svg) return <p className="text-sm text-gray-500">Drawing graph…</p>
+  if (error) return <p role="alert" className="text-detail text-danger">Couldn't draw the graph: {error}</p>
+  if (!svg) return <p className="text-detail text-quiet">Drawing the graph…</p>
   return (
     <div
       className="flex justify-center overflow-x-auto [&_svg]:h-auto [&_svg]:max-w-full"

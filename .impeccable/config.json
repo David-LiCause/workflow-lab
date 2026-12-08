@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-12-08T13:48:44.460Z",
+        "reason": "Pinned from the reference design (StageHopper PR #165 labels); code, signatures and figures are mono by nature"
+      }
+    ]
+  }
+}
