@@ -1,0 +1,52 @@
+# Component template
+
+Starter files for a new component in `packages/workflow-lab`. Everything for one component lives
+in one folder: code, README, tests and evals. The folder goes in
+`packages/workflow-lab/src/workflow_lab/components/`. `/new-component` copies from here.
+
+```
+{{name}}/
+  __init__.py.jinja          # public API: imports and __all__
+  {{name}}.py.jinja          # implementation
+  README.md.jinja            # header + the sections below
+  tests/
+    unit/
+      test_{{name}}.py.jinja        # unit tests: always
+    integration/
+      test_{{name}}_live.py.jinja   # only when requires_integration_tests: true
+  evals/
+    eval_{{name}}.py.jinja   # pydantic-evals: only when requires_evals: true
+```
+
+Which of the three apply is set by the README header; see [`../../docs/testing.md`](../../docs/testing.md).
+
+The component `README.md` has a header and these sections:
+
+| Section | Holds |
+| --- | --- |
+| Header | `requires_integration_tests` and `requires_evals`: which test types apply |
+| Description | 2–3 sentences: what it does and why |
+| Use cases | When to reach for it |
+| Interface | Public signatures with types; inputs and outputs as comments |
+| Dependencies | Extra to install, its packages, other components used, env vars and services |
+| Example | Minimal usage |
+| Using it in LangGraph | A thin node wrapper and the `add_node` line |
+
+## Using it
+
+1. Copy `{{name}}/` into `packages/workflow-lab/src/workflow_lab/components/`.
+2. Replace the placeholders in file names and contents, and drop the `.jinja` suffix.
+3. Fill in every `TODO`.
+4. Keep `tests/integration/` only when `requires_integration_tests: true`, and `evals/` only
+   when `requires_evals: true`.
+
+| Placeholder | Meaning | Example |
+| --- | --- | --- |
+| `{{name}}` | Component name, snake_case | `web_scraper` |
+| `{{description}}` | 2–3 sentence description | `Fetch pages as Markdown or HTML. Escalates to a fallback backend when blocked.` |
+| `{{requires_integration_tests}}` | Talks to an API, website or database (`true` / `false`) | `true` |
+| `{{requires_evals}}` | An AI model produces the output (`true` / `false`) | `false` |
+
+Placeholders use Jinja syntax and files carry the `.jinja` suffix, the conventions Copier uses, so
+the template can move to Copier later. The suffix also keeps pytest and ruff from picking up the
+unfilled Python files.

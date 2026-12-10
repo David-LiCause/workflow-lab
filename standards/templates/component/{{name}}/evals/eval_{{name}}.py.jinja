@@ -1,0 +1,42 @@
+"""Evals for {{name}}. Only for components with `requires_evals: true` in README.md.
+
+Scores output quality over a set of cases, against the real model. Not run by pytest.
+Run: `uv run python -m workflow_lab.components.{{name}}.evals.eval_{{name}}`
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from pydantic_evals import Case, Dataset
+from pydantic_evals.evaluators import EqualsExpected, Evaluator, EvaluatorContext
+
+from workflow_lab.components.{{name}} import TODO_PublicName
+
+# Cases: real inputs, ideally ones that went wrong before. Add a case for each new failure.
+CASES = [
+    Case(name="TODO_case", inputs="TODO input", expected_output="TODO expected output"),
+]
+
+
+# Evaluators: code checks first. Use an LLM judge (pydantic_evals.evaluators.LLMJudge) only for
+# subjective quality, with one narrow pass/fail question per judge.
+@dataclass
+class TODO_Check(Evaluator):
+    """TODO: one failure type this checks for."""
+
+    def evaluate(self, ctx: EvaluatorContext) -> bool:
+        return ctx.output is not None
+
+
+dataset = Dataset(name="{{name}}", cases=CASES, evaluators=[EqualsExpected(), TODO_Check()])
+
+
+def task(inputs: str) -> str:
+    """Run the component on one case's inputs."""
+    return TODO_PublicName(inputs)
+
+
+if __name__ == "__main__":
+    report = dataset.evaluate_sync(task)
+    report.print(include_input=True, include_output=True)

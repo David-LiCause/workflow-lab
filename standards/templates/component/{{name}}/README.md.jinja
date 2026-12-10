@@ -1,0 +1,60 @@
+---
+requires_integration_tests: {{requires_integration_tests}}  # talks to an API, website or database
+requires_evals: {{requires_evals}}  # an AI model produces the output
+---
+
+# {{name}}
+
+## Description
+
+{{description}}
+
+## Use cases
+
+- TODO
+
+## Interface
+
+```python
+# TODO: public signatures with types; inputs and outputs as comments
+```
+
+## Dependencies
+
+- **Install:** `uv sync --extra TODO` (or "no extra needed")
+- **Packages:** TODO (third-party packages the extra installs)
+- **Components:** TODO (other workflow-lab components it uses, or "none")
+- **Env vars and services:** TODO (credentials, outside services, or "none")
+
+## Example
+
+```python
+from workflow_lab.components.{{name}} import TODO_PublicName
+
+# TODO: minimal usage
+```
+
+## Using it in LangGraph
+
+A thin node: read from state, call the component, return a state update.
+
+```python
+from typing import TypedDict
+
+from langgraph.graph import StateGraph
+
+from workflow_lab.components.{{name}} import TODO_PublicName
+
+
+class State(TypedDict, total=False):
+    TODO_input: str
+    TODO_output: str
+
+
+def TODO_node(state: State) -> dict:
+    return {"TODO_output": TODO_PublicName(state["TODO_input"])}
+
+
+graph = StateGraph(State)
+graph.add_node("TODO_node", TODO_node)
+```

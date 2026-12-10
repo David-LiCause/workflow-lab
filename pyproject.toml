@@ -10,7 +10,8 @@ exclude = ["apps/web"]
 workflow-lab = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["packages/*/tests", "workflows/*/tests", "apps/*/tests"]
+# packages/*/src: components keep their tests in their own folder (tests/unit, tests/integration).
+testpaths = ["packages/*/tests", "packages/*/src", "workflows/*/tests", "apps/*/tests"]
 # importlib mode lets members have test files with the same name.
 addopts = "-m 'not integration' --import-mode=importlib"  # run them with: pytest -m integration
 markers = ["integration: calls a real external service or browser; deselected by default"]

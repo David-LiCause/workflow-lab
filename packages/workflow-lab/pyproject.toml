@@ -31,6 +31,8 @@ scraper = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+# Components keep tests and evals in their own folder; keep them out of the built package.
+exclude = ["*.tests", "*.tests.*", "*.evals", "*.evals.*"]
 
 [tool.setuptools.package-data]
 # Ship the typing marker and each component's README; SPEC.md files stay in the repo.

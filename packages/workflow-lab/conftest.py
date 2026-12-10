@@ -1,4 +1,4 @@
-"""Shared test fixtures.
+"""Shared test fixtures, for tests/ and for tests inside component folders under src/.
 
 Unit tests run by default. Integration tests (marked ``integration``, in each component's
 ``integration/`` folder) only run with ``uv run pytest -m integration``. They fail, rather than
@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
-# The workspace root's .env: tests/ -> workflow-lab/ -> packages/ -> root
-ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+# The workspace root's .env: workflow-lab/ -> packages/ -> root
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 @pytest.fixture
