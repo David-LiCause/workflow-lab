@@ -62,3 +62,5 @@ def test_summary_line_and_extra():
     assert summary_line(readme) == "First sentence here."
     assert extra_name(readme) == "db"
     assert extra_name("# x\n\nNo extras.") is None
+    with_header = "---\nrequires_evals: false  # a comment.\n---\n\n# x\n\n## Description\n\nIt."
+    assert summary_line(with_header) == "It."

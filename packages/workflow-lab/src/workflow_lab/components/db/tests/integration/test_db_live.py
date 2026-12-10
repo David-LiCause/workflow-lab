@@ -1,7 +1,7 @@
 """Integration tests for db.
 
 Talks to Postgres: create a uniquely named table, upsert, read, then drop it.
-Run: `uv run pytest -m integration packages/workflow-lab/tests/components/db`
+Run, from the component folder: `uv run pytest -m integration tests/integration`
 Needs TEST_DATABASE_URL in .env. Call `require_env("TEST_DATABASE_URL")`,
 which fails the test if the var is missing.
 

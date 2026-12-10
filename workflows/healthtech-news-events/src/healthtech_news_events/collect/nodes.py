@@ -10,6 +10,7 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 
+from workflow_lab.components.text_to_structured_data import ExtractionRequest
 from workflow_lab.components.text_to_structured_data import extract as extract_rows
 from workflow_lab.components.web_scraper import AllBackendsFailed, FetchRequest
 
@@ -60,12 +61,14 @@ def make_scrape_node(source: NewsSource) -> Node:
             snapshots.append(path)
 
             result = extract_rows(
-                text,
-                EventRow,
-                context.llm,
-                source.instructions(context.run_date),
-                cache_dir=_local_cache_dir(context.storage_root),
-            )
+                ExtractionRequest(
+                    text=text,
+                    row_model=EventRow,
+                    llm=context.llm,
+                    instructions=source.instructions(context.run_date),
+                    cache_dir=_local_cache_dir(context.storage_root),
+                )
+            ).output
             review.extend(
                 ReviewItem(
                     source_file=path,

@@ -18,6 +18,7 @@ from workflow_lab_api.contracts.components import ComponentDetail, ComponentSumm
 log = logging.getLogger(__name__)
 
 _EXTRA = re.compile(r"uv sync --extra (\w+)")
+_HEADER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 
 
 def component_names() -> list[str]:
@@ -33,7 +34,7 @@ def get_component(name: str) -> ComponentDetail | None:
     """The component's detail, or None if there's no component with that name."""
     if name not in component_names():
         return None
-    readme = _read(name, "README.md")
+    readme = without_header(_read(name, "README.md"))
     return ComponentDetail(
         **_summary(name, readme).model_dump(),
         readme=readme,
@@ -70,8 +71,14 @@ def signatures(name: str) -> list[Signature]:
     return result
 
 
+def without_header(readme: str) -> str:
+    """The README without its leading `---` header block, if it has one."""
+    return _HEADER.sub("", readme, count=1).lstrip()
+
+
 def summary_line(readme: str) -> str:
-    """First sentence of the README's first paragraph after its title."""
+    """First sentence of the README's first paragraph after its title (and its `---` header)."""
+    readme = without_header(readme)
     for block in re.split(r"\n\s*\n", readme):
         text = " ".join(line.strip() for line in block.splitlines())
         if text and not text.startswith("#"):

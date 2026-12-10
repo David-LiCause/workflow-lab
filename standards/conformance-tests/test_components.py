@@ -1,6 +1,6 @@
 """Conformance tests: every component follows standards/docs/component.md and the template.
 
-Run: `make conformance`. Each test runs once per component; a failure names the component and
+Run: `make conformance-test`. Each test runs once per component; a failure names the component and
 what to fix.
 """
 

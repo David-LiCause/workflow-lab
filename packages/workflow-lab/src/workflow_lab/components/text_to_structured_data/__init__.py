@@ -1,14 +1,11 @@
-"""Turn Markdown or plain text into validated Pydantic rows using an LLM.
+"""Turn Markdown or plain text into validated Pydantic rows using an LLM. See ``README.md``."""
 
-See ``SPEC.md`` for the rules.
-"""
-
-from workflow_lab.components.text_to_structured_data.text_to_structured_data import (
+from workflow_lab.components.text_to_structured_data.models import (
     ExtractedRow,
+    ExtractionRequest,
     ExtractionResult,
     RejectedRow,
-    extract,
-    split_into_chunks,
 )
+from workflow_lab.components.text_to_structured_data.text_to_structured_data import extract
 
-__all__ = ["ExtractedRow", "ExtractionResult", "RejectedRow", "extract", "split_into_chunks"]
+__all__ = ["ExtractedRow", "ExtractionRequest", "ExtractionResult", "RejectedRow", "extract"]

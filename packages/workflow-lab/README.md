@@ -49,20 +49,20 @@ uv run pytest && uv run ruff check .
 
 | Tier | Where | Runs | Needs |
 | --- | --- | --- | --- |
-| Unit | `tests/components/<name>/test_<name>.py` | By default | Nothing: fakes, temp files, local SQLite |
-| Integration | `tests/components/<name>/integration/` | Only with `-m integration` | Real services and keys from `.env` |
+| Unit | `src/workflow_lab/components/<name>/tests/unit/` | By default | Nothing: fakes, temp files, local SQLite |
+| Integration | `src/workflow_lab/components/<name>/tests/integration/` | Only with `-m integration` | Real services and keys from `.env` |
 
 ```bash
 uv run pytest                                      # unit only (default)
 uv run pytest -m integration                       # all integration tests
-uv run pytest -m integration packages/workflow-lab/tests/components/db   # one component
+uv run pytest -m integration packages/workflow-lab/src/workflow_lab/components/db   # one component
 ```
 
 - Copy the root `.env.example` to `.env` (workspace root) and fill in what you need.
 - `ANTHROPIC_API_KEY` is optional locally: if you are signed in with `ant auth login`, the
   Anthropic SDK uses that sign-in. Set the key for unattended runs (CI or cloud jobs). Claude tests
   use the `require_anthropic_credentials` fixture, which **fails** if neither is available.
-- Other integration tests call `require_env("VAR")` (from `tests/conftest.py`), which **fails** the test
+- Other integration tests call `require_env("VAR")` (from `packages/workflow-lab/conftest.py`), which **fails** the test
   when a variable is missing, so an unrun test is visible.
 - Use dedicated test resources, unique names or prefixes per run, and clean up afterwards.
 
@@ -74,7 +74,7 @@ docker run -d --rm --name workflow-lab-test-db -e POSTGRES_PASSWORD=postgres \
 ```
 
 Then put this in `.env` and run
-`uv run pytest -m integration packages/workflow-lab/tests/components/db`:
+`uv run pytest -m integration packages/workflow-lab/src/workflow_lab/components/db`:
 
 ```
 TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/workflow_lab_test

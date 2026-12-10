@@ -1,4 +1,11 @@
+---
+requires_integration_tests: true  # talks to an API, website or database
+requires_evals: false  # an AI model produces the output
+---
+
 # db
+
+## Description
 
 Store and read Pydantic rows in a SQL database through one small interface. SQLite today;
 Postgres later by changing only the URL. Rules are in [SPEC.md](SPEC.md).
@@ -10,7 +17,7 @@ Postgres later by changing only the URL. Rules are in [SPEC.md](SPEC.md).
 - Read those rows back in later nodes, in reports, or in this app's Tables view.
 - Start on a local SQLite file and move to Postgres by changing only `DATABASE_URL`.
 
-## Signature
+## Interface
 
 ```python
 Database(url: str | None = None)             # default: DATABASE_URL env var
@@ -28,8 +35,18 @@ close() -> None
   every `Database` before `upsert` or `read`. It is cheap and does nothing if the table exists.
 - `where` can't filter on JSON fields (lists, dicts, nested models).
 
-Install: `uv sync --extra db`. No Postgres driver is included. To move to Postgres, add one
-(for example `uv add "psycopg[binary]"`) and set `DATABASE_URL` to
+A class with several methods, so it doesn't use the one-input `Result` interface yet.
+
+## Dependencies
+
+- **Install:** `uv sync --extra db`
+- **Packages:** `sqlalchemy`, `pydantic`
+- **Components:** none
+- **Env vars and services:** `DATABASE_URL` (or pass a URL). Integration tests need
+  `TEST_DATABASE_URL`, a dedicated test database (see `.env.example`).
+
+No Postgres driver is included. To move to Postgres, add one (for example
+`uv add "psycopg[binary]"`) and set `DATABASE_URL` to
 `postgresql+psycopg://user:pass@host:5432/dbname`. Name the driver in the URL: a plain
 `postgresql://` or `postgres://` URL (Supabase) makes SQLAlchemy look for `psycopg2` instead.
 

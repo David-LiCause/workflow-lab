@@ -2,7 +2,7 @@
 
 Talks to the Claude API (cheapest model, ~3 calls in total); checks structure and key facts, not
 exact wording.
-Run: `uv run pytest -m integration packages/workflow-lab/tests/components/text_to_structured_data`
+Run, from the component folder: `uv run pytest -m integration tests/integration`
 Needs Claude credentials: `ant auth login` (local), or ANTHROPIC_API_KEY in .env (unattended runs).
 The `require_anthropic_credentials` fixture fails the test if neither is available.
 """
@@ -12,7 +12,14 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel, Field
 
-from workflow_lab.components.text_to_structured_data import extract, split_into_chunks
+from workflow_lab.components.text_to_structured_data import (
+    ExtractionRequest,
+    ExtractionResult,
+    extract,
+)
+from workflow_lab.components.text_to_structured_data.text_to_structured_data import (
+    split_into_chunks,
+)
 from workflow_lab.llm import ClaudeLLM, Message
 
 pytestmark = pytest.mark.integration
@@ -51,6 +58,13 @@ class CountingLLM:
         return self.inner.complete_structured(messages, schema)
 
 
+def run(llm, **kwargs) -> ExtractionResult[Company]:
+    request = ExtractionRequest(
+        text=TABLE, row_model=Company, llm=llm, instructions=INSTRUCTIONS, **kwargs
+    )
+    return extract(request).output
+
+
 def names(result) -> set[str]:
     return {r.row.name.strip().lower() for r in result.rows}
 
@@ -68,9 +82,7 @@ def baseline(llm, tmp_path_factory) -> dict:
     """The plain extraction with a cache dir: the run's only API call for the single-chunk case."""
     if not _BASELINE:
         cache = tmp_path_factory.mktemp("cache")
-        _BASELINE.update(
-            cache=cache, result=extract(TABLE, Company, llm, INSTRUCTIONS, cache_dir=cache)
-        )
+        _BASELINE.update(cache=cache, result=run(llm, cache_dir=cache))
         _BASELINE["calls"] = llm.calls
     return _BASELINE
 
@@ -89,14 +101,14 @@ def test_multi_chunk_gives_same_companies(llm):
     max_chars = 100  # header + first row in chunk one; the other rows in chunk two
     assert len(split_into_chunks(TABLE, max_chars)) >= 2
 
-    result = extract(TABLE, Company, llm, INSTRUCTIONS, max_chunk_chars=max_chars)
+    result = run(llm, max_chunk_chars=max_chars)
 
     assert names(result) == EXPECTED
     assert llm.calls >= 2
 
 
 def test_cache_hit_makes_no_api_call(llm, baseline):
-    second = extract(TABLE, Company, llm, INSTRUCTIONS, cache_dir=baseline["cache"])
+    second = run(llm, cache_dir=baseline["cache"])
 
     assert llm.calls == 0  # served from the cache the baseline call wrote
     assert second == baseline["result"]

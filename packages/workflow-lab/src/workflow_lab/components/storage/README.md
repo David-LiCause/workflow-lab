@@ -1,4 +1,11 @@
+---
+requires_integration_tests: false  # talks to an API, website or database
+requires_evals: false  # an AI model produces the output
+---
+
 # storage
+
+## Description
 
 Read, write and list files through one interface, rooted at a local path now and an `s3://` or
 `gs://` URL later. Switching is a config change. Rules are in [SPEC.md](SPEC.md).
@@ -10,7 +17,7 @@ Read, write and list files through one interface, rooted at a local path now and
 - Write outputs such as Markdown reports and digests, and list or load the latest one.
 - Start in a local folder and move to S3 or GCS by changing only the root URL.
 
-## Signature
+## Interface
 
 ```python
 Storage(root: str | os.PathLike)          # local path or URL
@@ -27,9 +34,15 @@ latest(pattern) -> str | None             # newest YYYY-MM-DD in the filename
 Paths are relative to the root. Anything that escapes it (`..`, absolute paths) raises
 `PathEscapesRootError`.
 
-Install: `uv sync --extra storage`. Cloud backends (`s3fs`, `gcsfs`) and credentials are yours to add.
+A class with several methods, so it doesn't use the one-input `Result` interface yet.
 
-Integration tests will be added with cloud backend support.
+## Dependencies
+
+- **Install:** `uv sync --extra storage`
+- **Packages:** `fsspec`
+- **Components:** none
+- **Env vars and services:** none for local paths. Cloud backends (`s3fs`, `gcsfs`) and their
+  credentials are yours to add; integration tests come with cloud backend support.
 
 ## Example
 

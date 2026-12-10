@@ -73,6 +73,7 @@ See [`testing.md`](testing.md) for when each type applies and the rules for each
 
 ## Status
 
-The four existing components (`db`, `storage`, `text_to_structured_data`, `web_scraper`) predate
-this standard: they keep tests in `packages/workflow-lab/tests/` and have a separate `SPEC.md`.
-They move to this layout as a follow-up.
+All four components (`db`, `storage`, `text_to_structured_data`, `web_scraper`) follow this layout
+and pass `make conformance-test`. Still to do: `db`, `storage` and `web_scraper` are classes, so
+they don't use the one-input `Result` interface yet, and each keeps its rules in a separate
+`SPEC.md`.

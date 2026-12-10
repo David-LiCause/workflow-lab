@@ -10,7 +10,7 @@ from .errors import (
     ValidationFailed,
 )
 from .models import Action, FetchRequest, FetchResult
-from .scraper import Scraper
+from .web_scraper import Scraper
 
 __all__ = [
     "Action",

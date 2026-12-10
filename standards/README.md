@@ -7,7 +7,7 @@ See [`project-docs/standards-plan.md`](../project-docs/standards-plan.md) for th
 ```
 docs/               # written standards: what each kind of thing must have
 templates/          # starter files new work is created from (component/ built; others to come)
-conformance-tests/  # checks that components follow the standards: `make conformance`
+conformance-tests/  # checks that components follow the standards: `make conformance-test`
 ```
 
 | Doc | Covers |

@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 from langgraph.runtime import Runtime
 
+from workflow_lab.components.text_to_structured_data import ExtractionRequest
 from workflow_lab.components.text_to_structured_data import extract as extract_rows
 from workflow_lab.components.web_scraper import AllBackendsFailed, FetchRequest
 
@@ -50,12 +51,14 @@ def make_extract_node(source: ReportSource) -> Node:
             return {"errors": [f"{source.name}: no report matches {source.report_pattern}"]}
 
         result = extract_rows(
-            context.storage.read_text(path),
-            source.row_model,
-            context.llm,
-            source.instructions,
-            cache_dir=_local_cache_dir(context.storage_root),
-        )
+            ExtractionRequest(
+                text=context.storage.read_text(path),
+                row_model=source.row_model,
+                llm=context.llm,
+                instructions=source.instructions,
+                cache_dir=_local_cache_dir(context.storage_root),
+            )
+        ).output
         rows: list[Extracted] = []
         review: list[ReviewItem] = []
 
@@ -168,13 +171,15 @@ def _scrape_firm(firm: VCFirm, context: Context) -> dict[str, Any]:
         snapshots.append(path)
 
         result = extract_rows(
-            split_long_lines(text, firm.chunk_chars),
-            PortfolioCompanyRow,
-            context.llm,
-            instructions,
-            max_chunk_chars=firm.chunk_chars,
-            cache_dir=_local_cache_dir(context.storage_root),
-        )
+            ExtractionRequest(
+                text=split_long_lines(text, firm.chunk_chars),
+                row_model=PortfolioCompanyRow,
+                llm=context.llm,
+                instructions=instructions,
+                max_chunk_chars=firm.chunk_chars,
+                cache_dir=_local_cache_dir(context.storage_root),
+            )
+        ).output
         review.extend(
             ReviewItem(
                 source_file=path,

@@ -1,4 +1,4 @@
-.PHONY: studio notebook app conformance
+.PHONY: studio notebook app conformance-test
 
 # API on :8000 (run from the workspace root, so workflow data paths resolve) and the web app on
 # :5173, which proxies /api to it. Ctrl-C stops both. First time: npm --prefix apps/web install
@@ -16,5 +16,5 @@ studio: ## Start LangGraph Studio for the graphs in langgraph.json (http://127.0
 notebook: ## Open the marimo notebook for querying every workflow's data (notebooks/explore.py)
 	uv run marimo edit notebooks/explore.py
 
-conformance: ## Check every component against the standards (standards/conformance-tests)
+conformance-test: ## Check every component against the standards (standards/conformance-tests)
 	uv run pytest standards/conformance-tests -q --tb=line

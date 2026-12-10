@@ -1,4 +1,4 @@
-"""Tests for text_to_structured_data. Unit tests use MockLLM only. Live tests: integration/."""
+"""Unit tests for text_to_structured_data: MockLLM only. Live tests are in ../integration/."""
 
 import json
 
@@ -6,8 +6,11 @@ import pytest
 from pydantic import BaseModel, Field
 
 from workflow_lab.components.text_to_structured_data import (
+    ExtractionRequest,
     ExtractionResult,
     extract,
+)
+from workflow_lab.components.text_to_structured_data.text_to_structured_data import (
     split_into_chunks,
 )
 from workflow_lab.llm import MockLLM
@@ -28,8 +31,11 @@ def reply(*items: dict) -> dict:
     return {"rows": list(items)}
 
 
-def run(llm: MockLLM, text: str = "Acme raised $5M.", **kwargs) -> ExtractionResult[Company]:
-    return extract(text, Company, llm, **kwargs)
+def run(
+    llm: MockLLM, text: str = "Acme raised $5M.", row_model: type[BaseModel] = Company, **kwargs
+) -> ExtractionResult[Company]:
+    request = ExtractionRequest(text=text, row_model=row_model, llm=llm, **kwargs)
+    return extract(request).output
 
 
 def make_text(n_paragraphs: int, lines_per: int = 3) -> str:
@@ -304,11 +310,11 @@ def test_r16_changing_text_schema_instructions_or_model_is_a_cache_miss(tmp_path
     for llm, kwargs in variants:
         kwargs.setdefault("instructions", "a")
         text = kwargs.pop("text", "Acme raised $5M.")
-        extract(text, Company, llm, cache_dir=tmp_path, **kwargs)
+        run(llm, text, cache_dir=tmp_path, **kwargs)
         assert len(llm.calls) == 1
 
     other_schema = fresh()
-    extract("Acme raised $5M.", OtherRow, other_schema, instructions="a", cache_dir=tmp_path)
+    run(other_schema, row_model=OtherRow, instructions="a", cache_dir=tmp_path)
     assert len(other_schema.calls) == 1
 
     # and the original is still a hit
@@ -378,5 +384,24 @@ class Undescribed(BaseModel):
 def test_r19_fields_without_description_raise_before_any_llm_call(text):
     llm = MockLLM()
     with pytest.raises(ValueError, match="hq, raised"):
-        extract(text, Undescribed, llm)
+        run(llm, text, row_model=Undescribed)
     assert llm.calls == []
+
+
+# Metrics
+
+
+def test_reports_llm_calls_and_duration(tmp_path):
+    text = make_text(4)
+    n = len(split_into_chunks(text, 150))
+    llm = MockLLM(structured_replies=[reply(item({"name": f"Co{i}"})) for i in range(n)])
+    request = ExtractionRequest(
+        text=text, row_model=Company, llm=llm, max_chunk_chars=150, cache_dir=tmp_path
+    )
+    metrics = extract(request).metrics
+    assert metrics.llm_calls == n > 1
+    assert metrics.duration_s > 0
+    assert metrics.cost_usd == 0.0
+
+    cached = extract(request.model_copy(update={"llm": MockLLM()})).metrics
+    assert cached.llm_calls == 0

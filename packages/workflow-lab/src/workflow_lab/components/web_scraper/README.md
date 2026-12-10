@@ -1,4 +1,11 @@
+---
+requires_integration_tests: true  # talks to an API, website or database
+requires_evals: false  # an AI model produces the output
+---
+
 # web_scraper
+
+## Description
 
 Fetch a web page, including JavaScript-rendered content, as Markdown, HTML and/or a screenshot.
 A local headless browser (Crawl4AI) goes first; if it fails or the page looks like a bot-challenge
@@ -11,7 +18,7 @@ page, the fetch escalates to a Bright Data Web Unlocker fallback. Rules are in
 - Get past bot checks by escalating to Bright Data only when the local browser fails.
 - Scroll or click "load more" before capturing the page, with page actions.
 
-## Signature
+## Interface
 
 ```python
 Scraper(config: ScraperConfig | None = None, backends: dict[str, Fetcher] | None = None)
@@ -19,6 +26,8 @@ Scraper(config: ScraperConfig | None = None, backends: dict[str, Fetcher] | None
 await scraper.fetch(url, request: FetchRequest | None = None) -> FetchResult
 scraper.fetch_sync(url, request=None) -> FetchResult      # blocking; not inside an event loop
 ```
+
+A class, so it doesn't use the one-input `Result` interface yet.
 
 `FetchRequest` options (all optional except `url`):
 
@@ -64,17 +73,27 @@ Any object with a `name` and `async fetch(request) -> FetchResult` can be a back
 `Scraper(cfg, backends={"mine": MyFetcher(), "crawl4ai": Crawl4AIFetcher()})`. Raise
 `BackendError` to trigger escalation.
 
-## Setup
+Known behavior:
 
-```bash
-uv sync --extra scraper     # crawl4ai + httpx
-uv run crawl4ai-setup       # one time: downloads Chromium
-```
+- Crawl4AI has its own anti-bot check: a very small page (a few dozen visible characters) can
+  fail as "blocked" and escalate. Set `required_selector` so the page is fully rendered first.
+- Web Unlocker does not report redirects, so `final_url` equals `url` for that backend.
+- The `required_selector` validation is a substring check, not a real CSS match.
 
-The Bright Data fallback needs `BRIGHTDATA_API_KEY` and `BRIGHTDATA_ZONE` (see `.env.example`;
-load them into your shell, since the component does not read `.env`). Without them the fallback
-is skipped and the reason shows up in `AllBackendsFailed`. Costs and sign-up:
-[docs/brightdata-setup.md](docs/brightdata-setup.md).
+## Dependencies
+
+- **Install:** `uv sync --extra scraper`, then once: `uv run crawl4ai-setup` (downloads Chromium;
+  if Playwright complains about a missing browser build, re-run it)
+- **Packages:** `crawl4ai`, `httpx`
+- **Components:** none
+- **Env vars and services:** Bright Data Web Unlocker for the fallback: `BRIGHTDATA_API_KEY` and
+  `BRIGHTDATA_ZONE` (see `.env.example`; load them into your shell, since the component does not
+  read `.env`). Without them the fallback is skipped and the reason shows up in
+  `AllBackendsFailed`. Costs and sign-up: [docs/brightdata-setup.md](docs/brightdata-setup.md).
+
+Integration tests use real Chromium, a local server, one Crawl4AI fetch of `https://example.com`
+and one Bright Data request (free tier) to the same page. They fail, rather than skip, when
+Chromium or the Bright Data env vars are missing.
 
 ## Example
 
@@ -142,23 +161,3 @@ async def scrape_page(state: State) -> dict:
 graph = StateGraph(State)
 graph.add_node("scrape_page", scrape_page)
 ```
-
-## Known behavior
-
-- Crawl4AI has its own anti-bot check: a very small page (a few dozen visible characters) can
-  fail as "blocked" and escalate. Set `required_selector` so the page is fully rendered first.
-- Web Unlocker does not report redirects, so `final_url` equals `url` for that backend.
-- The `required_selector` validation is a substring check, not a real CSS match.
-
-## Tests
-
-```bash
-uv run pytest packages/workflow-lab/tests/components/web_scraper                  # unit tests: offline, fakes only
-uv run pytest -m integration packages/workflow-lab/tests/components/web_scraper   # real Chromium, a local server, one example.com fetch
-```
-
-Integration tests fail, rather than skip, when something they need is missing: Chromium (run
-`uv run crawl4ai-setup`; if Playwright complains about a missing browser build, re-run it so the
-browser matches the installed Playwright) or `BRIGHTDATA_API_KEY` / `BRIGHTDATA_ZONE` in `.env`
-(needed by the escalation and live Bright Data tests). Real requests: one Crawl4AI fetch of
-`https://example.com`, and one Bright Data request (free tier) to the same page.
