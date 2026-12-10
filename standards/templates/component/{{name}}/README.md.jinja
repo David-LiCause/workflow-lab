@@ -16,8 +16,17 @@ requires_evals: {{requires_evals}}  # an AI model produces the output
 ## Interface
 
 ```python
-# TODO: public signatures with types; inputs and outputs as comments
+def TODO_PublicName(request: TODO_Input) -> Result[TODO_Output]: ...
+
+
+class TODO_Input(BaseModel): ...  # TODO: fields
+
+
+class TODO_Output(BaseModel): ...  # TODO: fields
 ```
+
+Returns `Result` (`workflow_lab.metrics`): `.output` plus the standard `.metrics` (cost, duration,
+LLM calls and tokens, service calls).
 
 ## Dependencies
 
@@ -29,9 +38,11 @@ requires_evals: {{requires_evals}}  # an AI model produces the output
 ## Example
 
 ```python
-from workflow_lab.components.{{name}} import TODO_PublicName
+from workflow_lab.components.{{name}} import TODO_Input, TODO_PublicName
 
-# TODO: minimal usage
+result = TODO_PublicName(TODO_Input(TODO_text="TODO"))
+result.output  # TODO_Output
+result.metrics  # Metrics: cost_usd, duration_s, ...
 ```
 
 ## Using it in LangGraph
@@ -43,16 +54,19 @@ from typing import TypedDict
 
 from langgraph.graph import StateGraph
 
-from workflow_lab.components.{{name}} import TODO_PublicName
+from workflow_lab.components.{{name}} import TODO_Input, TODO_Output, TODO_PublicName
+from workflow_lab.metrics import Metrics
 
 
 class State(TypedDict, total=False):
-    TODO_input: str
-    TODO_output: str
+    TODO_input: TODO_Input
+    TODO_output: TODO_Output
+    TODO_metrics: Metrics
 
 
 def TODO_node(state: State) -> dict:
-    return {"TODO_output": TODO_PublicName(state["TODO_input"])}
+    result = TODO_PublicName(state["TODO_input"])
+    return {"TODO_output": result.output, "TODO_metrics": result.metrics}
 
 
 graph = StateGraph(State)

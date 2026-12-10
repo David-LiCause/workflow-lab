@@ -13,12 +13,13 @@ from collections.abc import Callable
 
 import pytest
 
-from workflow_lab.components.{{name}} import TODO_PublicName
+from workflow_lab.components.{{name}} import TODO_Input, TODO_PublicName
 
 pytestmark = pytest.mark.integration
 
 
 def test_TODO_live(require_env: Callable[..., dict[str, str]]) -> None:
     require_env("TODO_ENV_VAR")  # fails the test if the var is missing; returns the values
-    result = TODO_PublicName("TODO input")  # TODO: call the real service
-    assert result is not None  # TODO: check the contract
+    result = TODO_PublicName(TODO_Input(TODO_text="TODO input"))  # calls the real service
+    assert result.output.TODO_result  # TODO: check the contract
+    assert result.metrics.service_calls  # TODO: check the calls and cost it reports

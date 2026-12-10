@@ -2,11 +2,24 @@
 
 from __future__ import annotations
 
+import time
+
+from workflow_lab.components.{{name}}.models import TODO_Input, TODO_Output
+from workflow_lab.metrics import Metrics, Result
+
 # Plain Python only: components never import langgraph.
 # Optional dependencies: import inside the function or class that needs them, and raise
 # ImportError naming the extra to install if missing.
 
 
-def TODO_PublicName(TODO_input: str) -> str:
+def TODO_PublicName(request: TODO_Input) -> Result[TODO_Output]:
     """TODO: docstring."""
+    start = time.perf_counter()
+    output = TODO_Output(TODO_result=_TODO_work(request.TODO_text))
+    # Report every metric; zero when it doesn't apply (no paid service → cost_usd=0.0).
+    metrics = Metrics(cost_usd=0.0, duration_s=time.perf_counter() - start)
+    return Result(output=output, metrics=metrics)
+
+
+def _TODO_work(text: str) -> str:
     raise NotImplementedError

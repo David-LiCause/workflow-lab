@@ -7,7 +7,8 @@ in one folder: code, README, tests and evals. The folder goes in
 ```
 {{name}}/
   __init__.py.jinja          # public API: imports and __all__
-  {{name}}.py.jinja          # implementation
+  models.py.jinja            # input and output types (Pydantic)
+  {{name}}.py.jinja          # implementation: returns Result[Output] with standard metrics
   README.md.jinja            # header + the sections below
   tests/
     unit/
@@ -27,7 +28,7 @@ The component `README.md` has a header and these sections:
 | Header | `requires_integration_tests` and `requires_evals`: which test types apply |
 | Description | 2–3 sentences: what it does and why |
 | Use cases | When to reach for it |
-| Interface | Public signatures with types; inputs and outputs as comments |
+| Interface | Signature, input and output types; returns `Result` with standard metrics |
 | Dependencies | Extra to install, its packages, other components used, env vars and services |
 | Example | Minimal usage |
 | Using it in LangGraph | A thin node wrapper and the `add_node` line |
