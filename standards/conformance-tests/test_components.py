@@ -8,18 +8,22 @@ from __future__ import annotations
 
 import ast
 import importlib
+import importlib.util
 import inspect
-import typing
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from workflow_lab.metrics import Result
-
 ROOT = Path(__file__).resolve().parents[2]
 COMPONENTS_DIR = ROOT / "packages/workflow-lab/src/workflow_lab/components"
 TEMPLATE_README = ROOT / "standards/templates/component/{{name}}/README.md.jinja"
+INTERFACE_TOOL = ROOT / "standards/conformance-tests/component_interface.py"
+
+_spec = importlib.util.spec_from_file_location("component_interface", INTERFACE_TOOL)
+interface = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(interface)
 
 COMPONENTS = sorted(p.name for p in COMPONENTS_DIR.iterdir() if (p / "__init__.py").is_file())
 
@@ -86,6 +90,15 @@ def header_of(name: str) -> Header:
     except ValidationError:
         pass
     pytest.fail(f"{name}: README.md header is missing or invalid; see test_readme_header")
+
+
+def entry_point_of(name: str) -> Any:
+    """The component's one public function, or fail pointing at test_one_entry_point."""
+    module = importlib.import_module(f"workflow_lab.components.{name}")
+    functions = interface.entry_points(module)
+    if len(functions) != 1:
+        pytest.fail(f"{name}: no single entry point; see test_one_entry_point")
+    return functions[0]
 
 
 def has_test_function(path: Path) -> bool:
@@ -219,26 +232,51 @@ def test_public_api(name: str) -> None:
     assert not missing, f"{name}: __all__ lists names that don't exist: {missing}"
 
 
-def test_function_signatures(name: str) -> None:
-    """Public functions take one Pydantic input and return Result[Output]. Classes are skipped."""
+def test_one_entry_point(name: str) -> None:
     module = importlib.import_module(f"workflow_lab.components.{name}")
-    bad = []
-    for attr in module.__all__:
-        obj = getattr(module, attr, None)
-        if not inspect.isfunction(obj):
-            continue
-        params = list(inspect.signature(obj).parameters.values())
-        hints = typing.get_type_hints(obj)
-        param_type = hints.get(params[0].name) if len(params) == 1 else None
-        returns = hints.get("return")
-        if not (
-            inspect.isclass(param_type)
-            and issubclass(param_type, BaseModel)
-            and inspect.isclass(returns)
-            and issubclass(returns, Result)
-        ):
-            bad.append(f"{attr}{inspect.signature(obj)}")
-    assert not bad, (
-        f"{name}: public functions must take one input (a Pydantic model) and return "
-        f"Result[Output] from workflow_lab.metrics: {bad}"
+    functions = [f.__name__ for f in interface.entry_points(module)]
+    assert len(functions) == 1, (
+        f"{name}: must export exactly one function, its entry point, in __all__. Found: "
+        f"{functions}. Split extra operations into their own components, and move stateful "
+        "resources into clients (standards/docs/client.md)."
+    )
+    assert functions == [name], (
+        f"{name}: the entry point must have the component's name: {name}(), not {functions[0]}()"
+    )
+
+
+def test_exports_are_models_or_errors(name: str) -> None:
+    """Besides the entry point, __all__ holds only Pydantic models and exceptions."""
+    module = importlib.import_module(f"workflow_lab.components.{name}")
+    other = [
+        export
+        for export in module.__all__
+        if not inspect.isfunction(obj := getattr(module, export))
+        and not (inspect.isclass(obj) and issubclass(obj, BaseModel | BaseException))
+    ]
+    assert not other, (
+        f"{name}: __all__ may hold only the entry point, Pydantic models and exceptions. "
+        f"Not allowed: {other}"
+    )
+
+
+def test_entry_point_shape(name: str) -> None:
+    fn = entry_point_of(name)
+    found = interface.problems(fn)
+    assert not found, (
+        f"{name}: entry point {fn.__name__}() doesn't have the standard shape "
+        f"(standards/docs/component.md): " + "; ".join(found)
+    )
+
+
+def test_readme_interface_current(name: str) -> None:
+    fn = entry_point_of(name)
+    if interface.problems(fn):
+        pytest.fail(f"{name}: fix the entry point first; see test_entry_point_shape")
+    text = (component_dir(name) / "README.md").read_text()
+    if interface.START not in text or interface.END not in text:
+        pytest.fail(f"{name}: README.md Interface section needs the markers from the template")
+    assert interface.update(text, fn) == text, (
+        f"{name}: README.md Interface section is out of date. Run: "
+        "uv run python standards/conformance-tests/component_interface.py"
     )

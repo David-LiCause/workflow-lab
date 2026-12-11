@@ -1,0 +1,23 @@
+"""{{name}} input and output types. See ``README.md``.
+
+These two models, with the entry point's signature, are the component's interface. The README's
+Interface section is generated from them, so every field needs a description. Both hold plain data
+only (they must have a JSON schema): clients and other objects are keyword-only parameters of the
+entry point instead.
+"""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+
+class {{Name}}Input(BaseModel):
+    """TODO: what {{name}} takes."""
+
+    TODO_text: str = Field(description="TODO")
+
+
+class {{Name}}Output(BaseModel):
+    """TODO: what {{name}} returns. Metrics come separately, in Result.metrics."""
+
+    TODO_result: str = Field(description="TODO")

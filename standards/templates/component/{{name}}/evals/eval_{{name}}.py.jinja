@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pydantic_evals import Case, Dataset, increment_eval_metric
 from pydantic_evals.evaluators import EqualsExpected, Evaluator, EvaluatorContext
 
-from workflow_lab.components.{{name}} import TODO_Input, TODO_PublicName
+from workflow_lab.components.{{name}} import {{Name}}Input, {{name}}
 
 # Cases: real inputs, ideally ones that went wrong before. Add a case for each new failure.
 CASES = [
@@ -34,7 +34,7 @@ dataset = Dataset(name="{{name}}", cases=CASES, evaluators=[EqualsExpected(), TO
 
 def task(inputs: str) -> str:
     """Run the component on one case's inputs, recording its cost next to the scores."""
-    result = TODO_PublicName(TODO_Input(TODO_text=inputs))
+    result = {{name}}({{Name}}Input(TODO_text=inputs))
     increment_eval_metric("cost_usd", result.metrics.cost_usd)
     increment_eval_metric("duration_s", result.metrics.duration_s)
     return result.output.TODO_result

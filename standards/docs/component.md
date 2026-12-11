@@ -11,8 +11,59 @@ call. New components start from the template in
 - **Public API in `__init__.py`.** Everything callers use is exported there and listed in
   `__all__`.
 - **One folder per component.** Code, README, tests and evals live together.
-- **Standard interface.** Each public function takes one input, a Pydantic model, and returns
-  `Result[Output]` from `workflow_lab.metrics`: the output (a Pydantic model) plus `Metrics`.
+- **One entry point.** Each component does one operation, through one public function. See
+  [Interface](#interface).
+- **Resources are clients, not components.** Anything that holds state across calls (an LLM, a
+  database connection, a browser) is a client: built once by the workflow and passed in. See
+  [`client.md`](client.md).
+
+## Interface
+
+The interface is defined once, in code: the entry point's signature and its two models. Nothing
+else defines it. The README's Interface section is generated from it.
+
+```python
+# text_to_structured_data/component_signature.py
+class TextToStructuredDataInput(BaseModel):
+    text: str = Field(description="Markdown or plain text to extract rows from.")
+    min_confidence: float = Field(0.5, ge=0, le=1, description="Rows below this are rejected.")
+
+
+class TextToStructuredDataOutput(BaseModel):
+    rows: list[Row] = Field(description="Accepted rows, in text order.")
+
+
+# text_to_structured_data/text_to_structured_data.py
+def text_to_structured_data(
+    input: TextToStructuredDataInput, *, llm: LLM
+) -> Result[TextToStructuredDataOutput]:
+    """Turn text into validated rows using an LLM."""
+```
+
+- **One function in `__all__`.** The other exports are Pydantic models and exceptions only. A
+  component that needs several operations is several components.
+- **Named the same as the component.** The `web_scraper` component's function is
+  `web_scraper()`, and its models are `WebScraperInput` and `WebScraperOutput`. Workflows and
+  LangGraph nodes call it by that one name.
+- **Sync, with a docstring.** The docstring goes into the README.
+- **First parameter: the input**, a Pydantic model of plain data. It must have a JSON schema, so it
+  can be a cache key, a tool schema and an eval case.
+- **Other parameters are keyword-only and typed**: clients (`llm: LLM`) and other objects that
+  aren't data, such as a model class. Workflows pass real clients; tests pass fakes.
+- **Returns `Result[Output]`** from `workflow_lab.metrics`: the output (a Pydantic model of plain
+  data) plus `Metrics`.
+- **Every field of the input and output models has a description.**
+- **Errors:** expected failures (a rejected row, a blocked page) are part of the output. Unexpected
+  ones raise.
+
+Generate the README's Interface section (signature, docstring, and a table of each model's fields
+with type, default and description) between its markers:
+
+```bash
+uv run python standards/conformance-tests/component_interface.py
+```
+
+The conformance tests fail when it is out of date.
 
 ## Metrics
 
@@ -34,15 +85,40 @@ paid service reports `cost_usd=0.0`.
 
 ```
 packages/workflow-lab/src/workflow_lab/components/<name>/
-  __init__.py          # public API
-  models.py            # input and output types
-  <name>.py            # implementation (more modules if needed)
-  README.md            # header + sections below
+  __init__.py             # public API
+  component_signature.py  # input and output types (Pydantic)
+  <name>.py               # the entry point
+  README.md               # header + sections below
   tests/
-    unit/              # always
-    integration/       # only when requires_integration_tests: true
-  evals/               # only when requires_evals: true
+    unit/                 # always
+    integration/          # only when requires_integration_tests: true
+  evals/                  # only when requires_evals: true
 ```
+
+### Splitting a large component
+
+When a component's logic is too large for `<name>.py`, split it by responsibility:
+
+```
+web_scraper/
+  __init__.py
+  component_signature.py
+  web_scraper.py          # entry point: thin, calls the modules below
+  validation.py           # one module per job
+  config.py
+  backends/               # a subfolder once several modules belong together
+    crawl4ai.py
+    brightdata.py
+```
+
+- **Flat first.** Add modules next to `<name>.py`, each named for its job (`validation.py`,
+  `chunking.py`). Not `utils.py` or `helpers.py`.
+- **Subfolder when a group forms.** When several modules are parts or variants of one thing, move
+  them into a subfolder named for it (`backends/`).
+- **The entry point stays thin.** `<name>.py` calls into the other modules, so the main flow reads
+  in one place.
+- **`__all__` is the boundary.** Every other module is internal. Code outside the component imports
+  only from the package (`workflow_lab.components.<name>`).
 
 ## README
 
@@ -55,8 +131,8 @@ requires_evals: false              # an AI model produces the output
 ---
 ```
 
-Sections, in order: **Description** (2–3 sentences), **Use cases**, **Interface**,
-**Dependencies**, **Example**, **Using it in LangGraph**.
+Sections, in order: **Description** (2–3 sentences), **Use cases**, **Interface** (generated,
+between markers), **Dependencies**, **Example**, **Using it in LangGraph**.
 
 ## Dependencies
 
@@ -73,7 +149,10 @@ See [`testing.md`](testing.md) for when each type applies and the rules for each
 
 ## Status
 
-All four components (`db`, `storage`, `text_to_structured_data`, `web_scraper`) follow this layout
-and pass `make conformance-test`. Still to do: `db`, `storage` and `web_scraper` are classes, so
-they don't use the one-input `Result` interface yet, and each keeps its rules in a separate
-`SPEC.md`.
+None of the four components (`db`, `storage`, `text_to_structured_data`, `web_scraper`) meets the
+interface rules yet, so the interface conformance tests fail for them:
+
+- `text_to_structured_data`: its function is `extract()`, not `text_to_structured_data()`; it
+  carries `llm` and `row_model` inside its input; and it has no generated Interface section.
+- `db`, `storage`, `web_scraper`: classes with several methods. Each needs a client plus
+  single-function components built on it.
