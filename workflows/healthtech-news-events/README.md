@@ -34,8 +34,8 @@ uv run pytest workflows/healthtech-news-events
 ```
 
 Needs the local browser (`uv run crawl4ai-setup`, once) and Claude credentials (`ANTHROPIC_API_KEY`
-or an `ant auth login` sign-in). Nodes get `storage`, `db`, `llm` and `scraper` from the runtime
-`Context` (`context.py`), which holds plain settings. In Studio (`make studio`) this graph is
+or an `ant auth login` sign-in). Nodes get `storage`, `db`, `llm` and the scraper's backends
+from the runtime `Context` (`context.py`), which holds plain settings. In Studio (`make studio`) this graph is
 `healthtech_news_collect`. Data goes to the git-ignored `data/` folder unless these are set:
 
 | Env var | Default |

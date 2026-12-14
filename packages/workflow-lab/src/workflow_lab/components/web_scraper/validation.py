@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .models import FetchRequest, FetchResult
+from .component_signature import WebScraperInput, WebScraperOutput
 
 CHALLENGE_SIGNATURES = (
     "just a moment...",
@@ -12,18 +12,18 @@ CHALLENGE_SIGNATURES = (
 )
 
 
-def validate(request: FetchRequest, result: FetchResult) -> list[str]:
-    """Return a list of problems. An empty list means the result is valid."""
+def validate(input: WebScraperInput, page: WebScraperOutput) -> list[str]:
+    """Return a list of problems. An empty list means the page is valid."""
     problems: list[str] = []
-    if result.status >= 400:
-        problems.append(f"HTTP status {result.status}")
-    text = (result.markdown or result.html or "").lower()
+    if page.status is not None and page.status >= 400:
+        problems.append(f"HTTP status {page.status}")
+    text = (page.markdown or page.html or "").lower()
     if any(sig in text for sig in CHALLENGE_SIGNATURES):
         problems.append("looks like a bot-challenge page")
-    if len(text) < request.min_chars:
-        problems.append(f"content too short ({len(text)} < {request.min_chars} chars)")
-    if request.required_selector and result.html is not None:
-        # TODO: real CSS-selector check (e.g. with selectolax/lxml); substring is a stand-in.
-        if request.required_selector.lstrip(".#") not in result.html:
-            problems.append(f"required selector not found: {request.required_selector}")
+    if len(text) < input.min_chars:
+        problems.append(f"content too short ({len(text)} < {input.min_chars} chars)")
+    if input.required_selector and page.html is not None:
+        # A substring stand-in for a real CSS-selector check.
+        if input.required_selector.lstrip(".#") not in page.html:
+            problems.append(f"required selector not found: {input.required_selector}")
     return problems

@@ -8,24 +8,30 @@ import hashlib
 
 import pytest
 
-from workflow_lab.components.web_scraper import FetchRequest, Scraper, ScraperConfig
+from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
 
 pytestmark = pytest.mark.integration
 
 URL = "https://example.com"
 
 
-async def test_fetches_example_com_with_crawl4ai():
+def test_fetches_example_com_with_crawl4ai():
     # min_chars=0 and a required selector: the page is tiny, and Crawl4AI's anti-bot check can
     # reject tiny pages that are not fully rendered yet (see README "Known behavior").
-    scraper = Scraper(ScraperConfig(fallbacks=[], min_chars=0))
-    request = FetchRequest(url=URL, formats=("markdown",), required_selector="p", timeout_s=30)
+    input = WebScraperInput(
+        url=URL,
+        formats=["markdown"],
+        required_selector="p",
+        min_chars=0,
+        timeout_s=30,
+        backends=["crawl4ai"],
+    )
 
-    result = await scraper.fetch(URL, request)
+    out = web_scraper(input).output
 
-    assert result.backend == "crawl4ai"
-    assert result.status == 200
-    assert "This domain is for use in documentation examples" in result.markdown
-    assert result.final_url.rstrip("/") == URL
-    assert result.content_sha256 == hashlib.sha256(result.markdown.encode("utf-8")).hexdigest()
-    assert not result.warnings
+    assert out.ok and out.backend == "crawl4ai"
+    assert out.status == 200
+    assert "This domain is for use in documentation examples" in out.markdown
+    assert out.final_url.rstrip("/") == URL
+    assert out.content_sha256 == hashlib.sha256(out.markdown.encode("utf-8")).hexdigest()
+    assert not out.warnings and not out.failures

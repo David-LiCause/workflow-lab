@@ -1,19 +1,19 @@
-"""Scraper escalation, error handling and hashing (R1, R5-R10)."""
+"""web_scraper(): escalation, failures, hashing, metrics and the sync call (R1-R11)."""
 
+import asyncio
 import hashlib
+import importlib
 
 import pytest
 
-from workflow_lab.components.web_scraper import (
-    AllBackendsFailed,
-    BackendError,
-    FetchRequest,
-    FetchResult,
-    Scraper,
-    ScraperConfig,
-)
+from workflow_lab.components.web_scraper import WebScraperInput, WebScraperOutput, web_scraper
+from workflow_lab.components.web_scraper.errors import BackendError
+
+# The module, not the function the package exports under the same name.
+impl = importlib.import_module("workflow_lab.components.web_scraper.web_scraper")
 
 GOOD = "real content " * 200
+URL = "https://x.test"
 
 
 class FakeFetcher:
@@ -23,22 +23,29 @@ class FakeFetcher:
         markdown: str | None = GOOD,
         html: str | None = None,
         error: Exception | None = None,
+        cost: float = 0.0,
     ) -> None:
         self.name = name
-        self.markdown = markdown
-        self.html = html
-        self.error = error
+        self.markdown, self.html, self.error, self.cost = markdown, html, error, cost
+        self.calls = 0
+        self.cost_usd = 0.0
+        self.seen: WebScraperInput | None = None
 
-    async def fetch(self, request: FetchRequest) -> FetchResult:
+    async def fetch(self, input: WebScraperInput) -> WebScraperOutput:
+        self.calls += 1
+        self.cost_usd += self.cost
+        self.seen = input
         if self.error:
             raise self.error
-        return FetchResult(
-            url=request.url,
-            final_url=request.url,
+        return WebScraperOutput(
+            ok=True,
+            url=input.url,
+            final_url=input.url,
             status=200,
             backend=self.name,
             markdown=self.markdown,
             html=self.html,
+            warnings=[f"{self.name} note"],
         )
 
 
@@ -46,65 +53,112 @@ def failing(name: str) -> FakeFetcher:
     return FakeFetcher(name, error=BackendError("boom"))
 
 
-def make(primary: FakeFetcher, fallback: FakeFetcher) -> Scraper:
-    cfg = ScraperConfig(backend=primary.name, fallbacks=[fallback.name])
-    return Scraper(cfg, backends={primary.name: primary, fallback.name: fallback})
+@pytest.fixture
+def use(monkeypatch):
+    """Make web_scraper use the given fake backends."""
+
+    def install(crawl4ai: FakeFetcher, brightdata: FakeFetcher) -> None:
+        fakes = {"crawl4ai": crawl4ai, "brightdata": brightdata}
+        monkeypatch.setattr(impl, "_fetchers", lambda _: fakes)
+
+    return install
 
 
-async def test_r1_primary_backend_used():
-    result = await make(FakeFetcher("a"), FakeFetcher("b")).fetch("https://x.test")
-    assert result.backend == "a"
-    assert not result.warnings
+def scrape(**kwargs) -> WebScraperOutput:
+    return web_scraper(WebScraperInput(url=URL, **kwargs)).output
 
 
-async def test_r5_escalates_on_backend_error():
-    result = await make(failing("a"), FakeFetcher("b")).fetch("https://x.test")
-    assert result.backend == "b"
+def test_r1_r7_first_backend_used(use):
+    use(FakeFetcher("crawl4ai"), FakeFetcher("brightdata"))
+    out = scrape()
+    assert (out.ok, out.backend, out.failures) == (True, "crawl4ai", [])
+    assert out.warnings == ["crawl4ai note"]
 
 
-async def test_r5_unconfigured_fallback_is_recorded_not_fatal(monkeypatch):
-    from workflow_lab.components.web_scraper import BrightDataFetcher
-
-    monkeypatch.delenv("BRIGHTDATA_API_KEY", raising=False)
-    monkeypatch.delenv("BRIGHTDATA_ZONE", raising=False)
-    cfg = ScraperConfig(backend="a", fallbacks=["brightdata"])
-    scraper = Scraper(cfg, backends={"a": failing("a"), "brightdata": BrightDataFetcher()})
-    with pytest.raises(AllBackendsFailed, match="BRIGHTDATA_API_KEY"):
-        await scraper.fetch("https://x.test")
+def test_r2_backends_run_in_the_given_order_each_once(use):
+    a, b = failing("crawl4ai"), FakeFetcher("brightdata")
+    use(a, b)
+    assert scrape(backends=["brightdata", "crawl4ai", "brightdata"]).backend == "brightdata"
+    assert (a.calls, b.calls) == (0, 1)
 
 
-async def test_r6_escalates_on_challenge_page():
-    blocked = FakeFetcher("a", markdown="Just a moment... " * 200)
-    result = await make(blocked, FakeFetcher("b")).fetch("https://x.test")
-    assert result.backend == "b"
+def test_r2_only_the_listed_backends_run(use):
+    a, b = failing("crawl4ai"), FakeFetcher("brightdata")
+    use(a, b)
+    out = scrape(backends=["crawl4ai"])
+    assert not out.ok and b.calls == 0
 
 
-async def test_r7_warning_names_each_earlier_failure():
-    result = await make(failing("a"), FakeFetcher("b")).fetch("https://x.test")
-    assert result.warnings == ["earlier attempt failed: a: boom"]
+def test_r4_escalates_on_backend_error(use):
+    use(failing("crawl4ai"), FakeFetcher("brightdata"))
+    out = scrape()
+    assert out.backend == "brightdata"
+    assert out.failures == ["crawl4ai: boom"]
 
 
-async def test_r8_all_backends_failed():
-    scraper = make(failing("a"), failing("b"))
-    with pytest.raises(AllBackendsFailed) as exc_info:
-        await scraper.fetch("https://x.test")
-    assert str(exc_info.value) == "https://x.test: a: boom | b: boom"
+def test_r5_escalates_on_challenge_page(use):
+    use(FakeFetcher("crawl4ai", markdown="Just a moment... " * 200), FakeFetcher("brightdata"))
+    out = scrape()
+    assert out.backend == "brightdata"
+    assert out.failures == ["crawl4ai: looks like a bot-challenge page"]
 
 
-async def test_r9_not_implemented_error_propagates():
-    placeholder = FakeFetcher("a", error=NotImplementedError("placeholder"))
-    with pytest.raises(NotImplementedError):
-        await make(placeholder, FakeFetcher("b")).fetch("https://x.test")
+def test_r8_every_backend_failed_is_an_output_not_an_error(use):
+    use(failing("crawl4ai"), failing("brightdata"))
+    out = scrape()
+    assert out.ok is False
+    assert out.url == URL and out.backend is None and out.markdown is None
+    assert out.failures == ["crawl4ai: boom", "brightdata: boom"]
 
 
-async def test_r10_content_hash_is_sha256_of_markdown():
-    result = await make(FakeFetcher("a"), FakeFetcher("b")).fetch("https://x.test")
-    assert result.content_sha256 == hashlib.sha256(GOOD.encode("utf-8")).hexdigest()
+def test_r9_other_errors_propagate(use):
+    use(FakeFetcher("crawl4ai", error=ImportError("no crawl4ai")), FakeFetcher("brightdata"))
+    with pytest.raises(ImportError):
+        scrape()
 
 
-async def test_r10_content_hash_falls_back_to_html():
+def test_r10_content_hash_is_sha256_of_markdown(use):
+    use(FakeFetcher("crawl4ai"), FakeFetcher("brightdata"))
+    assert scrape().content_sha256 == hashlib.sha256(GOOD.encode("utf-8")).hexdigest()
+
+
+def test_r10_content_hash_falls_back_to_html(use):
     html = "<p>" + "real content " * 200 + "</p>"
-    result = await make(FakeFetcher("a", markdown=None, html=html), FakeFetcher("b")).fetch(
-        "https://x.test"
+    use(FakeFetcher("crawl4ai", markdown=None, html=html), FakeFetcher("brightdata"))
+    assert scrape().content_sha256 == hashlib.sha256(html.encode("utf-8")).hexdigest()
+
+
+def test_r11_works_inside_a_running_event_loop(use):
+    use(FakeFetcher("crawl4ai"), FakeFetcher("brightdata"))
+
+    async def node() -> WebScraperOutput:
+        return scrape()
+
+    assert asyncio.run(node()).ok
+
+
+def test_input_reaches_the_backend(use):
+    a = FakeFetcher("crawl4ai")
+    use(a, FakeFetcher("brightdata"))
+    scrape(required_selector=".item", min_chars=5, formats=["markdown"])
+    assert (a.seen.required_selector, a.seen.min_chars, a.seen.formats) == (
+        ".item",
+        5,
+        ["markdown"],
     )
-    assert result.content_sha256 == hashlib.sha256(html.encode("utf-8")).hexdigest()
+
+
+def test_reports_metrics(use):
+    use(failing("crawl4ai"), FakeFetcher("brightdata", cost=0.003))
+    metrics = web_scraper(WebScraperInput(url=URL)).metrics
+    assert metrics.cost_usd == pytest.approx(0.003)
+    assert metrics.service_calls == {"crawl4ai": 1, "brightdata": 1}
+    assert metrics.duration_s > 0
+    assert metrics.llm_calls == 0
+
+
+def test_r3_backends_are_fresh_per_call():
+    fetchers = impl._fetchers(WebScraperInput(url=URL, user_agent="ua"))
+    assert set(fetchers) == {"crawl4ai", "brightdata"}
+    assert fetchers["crawl4ai"].user_agent == "ua"
+    assert fetchers is not impl._fetchers(WebScraperInput(url=URL))

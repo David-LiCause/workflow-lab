@@ -11,8 +11,10 @@ from xml.etree.ElementTree import ParseError
 import httpx
 from langgraph.runtime import Runtime
 
-from workflow_lab.components.text_to_structured_data import ExtractionRequest
-from workflow_lab.components.text_to_structured_data import extract as extract_rows
+from workflow_lab.components.text_to_structured_data import (
+    TextToStructuredDataInput,
+    text_to_structured_data,
+)
 
 from ..context import Context, get_context
 from ..models import PAPERS_TABLE, REVIEW_QUEUE_TABLE, PaperFindings, PaperRow, ReviewItem
@@ -51,14 +53,14 @@ def extract(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
     rows: list[PaperRow] = []
     review: list[ReviewItem] = []
     for paper in state.get("papers", []):
-        result = extract_rows(
-            ExtractionRequest(
+        result = text_to_structured_data(
+            TextToStructuredDataInput(
                 text=f"# {paper.title}\n\n{paper.abstract}",
-                row_model=PaperFindings,
-                llm=context.llm,
                 instructions=INSTRUCTIONS,
                 cache_dir=_local_cache_dir(context.storage_root),
-            )
+            ),
+            row_model=PaperFindings,
+            llm=context.llm,
         ).output
         if result.rows:
             found = result.rows[0]

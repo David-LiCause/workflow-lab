@@ -35,14 +35,14 @@ def test_detail_has_readme_spec_and_signatures():
     assert "PathEscapesRootError" not in sigs  # exceptions skipped
 
 
-def test_async_methods_and_functions():
+def test_entry_point_signatures():
     detail = ComponentDetail.model_validate(client.get("/api/components/web_scraper").json())
     sigs = {s.name: s.signature for s in detail.signatures}
-    assert sigs["Scraper.fetch"].startswith("async (")
+    assert sigs["web_scraper"] == "(input: WebScraperInput) -> Result[WebScraperOutput]"
     detail = ComponentDetail.model_validate(
         client.get("/api/components/text_to_structured_data").json()
     )
-    assert "extract" in {s.name for s in detail.signatures}
+    assert "text_to_structured_data" in {s.name for s in detail.signatures}
 
 
 def test_evals_not_built():

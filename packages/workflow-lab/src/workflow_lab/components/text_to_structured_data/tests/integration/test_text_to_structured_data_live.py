@@ -14,9 +14,9 @@ from pydantic import BaseModel, Field
 
 from workflow_lab.clients.llm import LLM, Message
 from workflow_lab.components.text_to_structured_data import (
-    ExtractionRequest,
-    ExtractionResult,
-    extract,
+    TextToStructuredDataInput,
+    TextToStructuredDataOutput,
+    text_to_structured_data,
 )
 from workflow_lab.components.text_to_structured_data.text_to_structured_data import (
     split_into_chunks,
@@ -58,11 +58,9 @@ class CountingLLM:
         return self.inner.complete_structured(messages, schema)
 
 
-def run(llm, **kwargs) -> ExtractionResult[Company]:
-    request = ExtractionRequest(
-        text=TABLE, row_model=Company, llm=llm, instructions=INSTRUCTIONS, **kwargs
-    )
-    return extract(request).output
+def run(llm, **kwargs) -> TextToStructuredDataOutput[Company]:
+    input = TextToStructuredDataInput(text=TABLE, instructions=INSTRUCTIONS, **kwargs)
+    return text_to_structured_data(input, row_model=Company, llm=llm).output
 
 
 def names(result) -> set[str]:

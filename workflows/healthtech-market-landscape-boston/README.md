@@ -46,7 +46,7 @@ uv run python -m healthtech_market_landscape_boston.discovery   # from the works
 uv run pytest workflows/healthtech-market-landscape-boston      # add -m integration for a live scrape
 ```
 
-Nodes get `storage`, `db`, `llm`, `scraper` and `run_date` from the runtime `Context`
+Nodes get `storage`, `db`, `llm`, the scraper's backends and `run_date` from the runtime `Context`
 (`context.py`), which holds plain settings (including `model`, the Claude model, and
 `use_unlocker`, which turns on the paid Bright Data fallback for blocked pages such as Cigna's).
 Claude credentials come from `ANTHROPIC_API_KEY` or an `ant auth login` sign-in. Scraping needs

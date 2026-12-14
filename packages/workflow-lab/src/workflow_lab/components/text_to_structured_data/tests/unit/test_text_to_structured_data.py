@@ -7,9 +7,9 @@ from pydantic import BaseModel, Field
 
 from workflow_lab.clients.llm.tests.mock_llm import MockLLM
 from workflow_lab.components.text_to_structured_data import (
-    ExtractionRequest,
-    ExtractionResult,
-    extract,
+    TextToStructuredDataInput,
+    TextToStructuredDataOutput,
+    text_to_structured_data,
 )
 from workflow_lab.components.text_to_structured_data.text_to_structured_data import (
     split_into_chunks,
@@ -33,9 +33,9 @@ def reply(*items: dict) -> dict:
 
 def run(
     llm: MockLLM, text: str = "Acme raised $5M.", row_model: type[BaseModel] = Company, **kwargs
-) -> ExtractionResult[Company]:
-    request = ExtractionRequest(text=text, row_model=row_model, llm=llm, **kwargs)
-    return extract(request).output
+) -> TextToStructuredDataOutput[Company]:
+    input = TextToStructuredDataInput(text=text, **kwargs)
+    return text_to_structured_data(input, row_model=row_model, llm=llm).output
 
 
 def make_text(n_paragraphs: int, lines_per: int = 3) -> str:
@@ -395,13 +395,11 @@ def test_reports_llm_calls_and_duration(tmp_path):
     text = make_text(4)
     n = len(split_into_chunks(text, 150))
     llm = MockLLM(structured_replies=[reply(item({"name": f"Co{i}"})) for i in range(n)])
-    request = ExtractionRequest(
-        text=text, row_model=Company, llm=llm, max_chunk_chars=150, cache_dir=tmp_path
-    )
-    metrics = extract(request).metrics
+    input = TextToStructuredDataInput(text=text, max_chunk_chars=150, cache_dir=tmp_path)
+    metrics = text_to_structured_data(input, row_model=Company, llm=llm).metrics
     assert metrics.llm_calls == n > 1
     assert metrics.duration_s > 0
     assert metrics.cost_usd == 0.0
 
-    cached = extract(request.model_copy(update={"llm": MockLLM()})).metrics
+    cached = text_to_structured_data(input, row_model=Company, llm=MockLLM()).metrics
     assert cached.llm_calls == 0

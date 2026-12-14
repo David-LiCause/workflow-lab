@@ -16,7 +16,8 @@ from healthtech_news_events.context import (
     Context,
 )
 from healthtech_news_events.models import EVENTS_TABLE, REVIEW_QUEUE_TABLE, Event, ReviewItem
-from workflow_lab.components.web_scraper import AllBackendsFailed, FetchResult
+from workflow_lab.components.web_scraper import WebScraperOutput
+from workflow_lab.metrics import Metrics, Result
 
 DAY1, DAY2 = date(2026, 11, 25), date(2026, 12, 1)
 FUNDING = {
@@ -80,20 +81,26 @@ class FakeLLM:
 
 
 class FakeScraper:
-    """Returns a small listing page per URL; URLs in ``fail`` raise as if every backend failed."""
+    """Stands in for ``web_scraper``: a small listing page per URL; URLs in ``fail`` fail as if
+    every backend had."""
 
     def __init__(self, fail=()):
         self.fail = set(fail)
         self.fetched = []
 
-    def fetch_sync(self, url, request=None):
+    def __call__(self, input):
+        url = input.url
         self.fetched.append(url)
         if url in self.fail:
-            raise AllBackendsFailed(f"{url}: blocked")
+            output = WebScraperOutput(ok=False, url=url, failures=["crawl4ai: blocked"])
+            return Result(output=output, metrics=Metrics())
         markdown = (
             f"Home | Menu\n\n![logo](x.png)\n\n### [Headline for {url}]({url}/a)\n\nNov. 24, 2026"
         )
-        return FetchResult(url=url, final_url=url, status=200, backend="fake", markdown=markdown)
+        output = WebScraperOutput(
+            ok=True, url=url, final_url=url, status=200, backend="crawl4ai", markdown=markdown
+        )
+        return Result(output=output, metrics=Metrics())
 
 
 @pytest.fixture
@@ -106,7 +113,7 @@ def llm(monkeypatch):
 @pytest.fixture
 def scraper(monkeypatch):
     fake = FakeScraper()
-    monkeypatch.setattr(context_module, "Scraper", lambda config: fake)
+    monkeypatch.setattr(nodes_module, "web_scraper", fake)
     monkeypatch.setattr(nodes_module.time, "sleep", lambda seconds: None)
     return fake
 

@@ -12,11 +12,13 @@ from urllib.parse import urlparse
 
 from langgraph.runtime import Runtime
 
-from workflow_lab.components.text_to_structured_data import ExtractionRequest
-from workflow_lab.components.text_to_structured_data import extract as extract_rows
-from workflow_lab.components.web_scraper import AllBackendsFailed, FetchRequest
+from workflow_lab.components.text_to_structured_data import (
+    TextToStructuredDataInput,
+    text_to_structured_data,
+)
+from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
 
-from ..context import Context, get_context
+from ..context import USER_AGENT, Context, get_context
 from ..models import (
     COMPANIES_TABLE,
     REVIEW_QUEUE_TABLE,
@@ -35,6 +37,7 @@ CACHE_DIR = "cache/extract"  # under the storage root
 VC_SNAPSHOT_DIR = "snapshots/vc"  # under the storage root
 VC_ARCHETYPE = "unclassified"
 VC_FETCH_TIMEOUT_S = 240  # long lists with clicking or scrolling take a minute or more
+VC_MIN_CHARS = 500  # some portfolio pages are short lists
 # scrape_vc tasks run in parallel and each fetch starts a browser: cap how many run at once.
 _browsers = threading.BoundedSemaphore(4)
 
@@ -50,14 +53,14 @@ def make_extract_node(source: ReportSource) -> Node:
         if path is None:
             return {"errors": [f"{source.name}: no report matches {source.report_pattern}"]}
 
-        result = extract_rows(
-            ExtractionRequest(
+        result = text_to_structured_data(
+            TextToStructuredDataInput(
                 text=context.storage.read_text(path),
-                row_model=source.row_model,
-                llm=context.llm,
                 instructions=source.instructions,
                 cache_dir=_local_cache_dir(context.storage_root),
-            )
+            ),
+            row_model=source.row_model,
+            llm=context.llm,
         ).output
         rows: list[Extracted] = []
         review: list[ReviewItem] = []
@@ -151,34 +154,36 @@ def _scrape_firm(firm: VCFirm, context: Context) -> dict[str, Any]:
         if context.storage.exists(path):
             text = context.storage.read_text(path)
         else:
-            request = FetchRequest(
+            request = WebScraperInput(
                 url=url,
-                formats=("markdown",),
-                actions=firm.scraper_actions,
+                formats=["markdown"],
+                actions=firm.actions,
                 timeout_s=VC_FETCH_TIMEOUT_S,
+                min_chars=VC_MIN_CHARS,
+                user_agent=USER_AGENT,
+                backends=context.scraper_backends,
             )
-            try:
-                with _browsers:
-                    fetched = context.scraper.fetch_sync(url, request)
-            except AllBackendsFailed as exc:
+            with _browsers:
+                fetched = web_scraper(request).output
+            if not fetched.ok:
                 return {
                     "vc_snapshots": {firm.source_id: snapshots},
                     "review_queue": review,
-                    "errors": [f"{firm.source_id}: {exc}"],
+                    "errors": [f"{firm.source_id}: {url}: {'; '.join(fetched.failures)}"],
                 }
             text = clean_portfolio_markdown(fetched.markdown or "")
             context.storage.write_text(path, text)
         snapshots.append(path)
 
-        result = extract_rows(
-            ExtractionRequest(
+        result = text_to_structured_data(
+            TextToStructuredDataInput(
                 text=split_long_lines(text, firm.chunk_chars),
-                row_model=PortfolioCompanyRow,
-                llm=context.llm,
                 instructions=instructions,
                 max_chunk_chars=firm.chunk_chars,
                 cache_dir=_local_cache_dir(context.storage_root),
-            )
+            ),
+            row_model=PortfolioCompanyRow,
+            llm=context.llm,
         ).output
         review.extend(
             ReviewItem(

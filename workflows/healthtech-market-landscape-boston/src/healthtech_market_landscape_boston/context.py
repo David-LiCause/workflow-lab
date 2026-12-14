@@ -1,7 +1,7 @@
 """Runtime context: settings every node uses, passed in at invoke time.
 
 The context holds plain, JSON-serializable settings, so LangGraph Studio can show and edit them;
-nodes open ``storage``, ``db``, ``llm`` and ``scraper`` from them. Any setting left out falls
+nodes open ``storage``, ``db`` and ``llm`` from them. Any setting left out falls
 back to its env var, then to the local default under the git-ignored ``data/`` folder (relative
 to the workspace root).
 """
@@ -19,12 +19,12 @@ from workflow_lab.clients.database import Database
 from workflow_lab.clients.llm import LLM
 from workflow_lab.clients.llm.llm import DEFAULT_MODEL
 from workflow_lab.clients.storage import Storage
-from workflow_lab.components.web_scraper import Scraper, ScraperConfig
 
 WORKFLOW = "healthtech-market-landscape-boston"
 STORAGE_ROOT_VAR = "HEALTHTECH_MARKET_LANDSCAPE_BOSTON_STORAGE_ROOT"
 DATABASE_URL_VAR = "HEALTHTECH_MARKET_LANDSCAPE_BOSTON_DATABASE_URL"
 DEFAULT_STORAGE_ROOT = f"data/storage/{WORKFLOW}"
+USER_AGENT = f"{WORKFLOW} (personal research)"  # sent by the scraper's browser
 DEFAULT_DATABASE_URL = f"sqlite:///data/db/{WORKFLOW}/companies.db"
 
 
@@ -56,15 +56,10 @@ class Context(BaseModel):
     def llm(self) -> LLM:
         return LLM(self.model)
 
-    @cached_property
-    def scraper(self) -> Scraper:
-        return Scraper(
-            ScraperConfig(
-                fallbacks=["brightdata"] if self.use_unlocker else [],
-                min_chars=500,  # some portfolio pages are short lists
-                user_agent=f"{WORKFLOW} (personal research)",
-            )
-        )
+    @property
+    def scraper_backends(self) -> list[str]:
+        """web_scraper backends: the local browser, plus Bright Data when ``use_unlocker`` is on."""
+        return ["crawl4ai", "brightdata"] if self.use_unlocker else ["crawl4ai"]
 
 
 def get_context(runtime: Runtime[Context]) -> Context:

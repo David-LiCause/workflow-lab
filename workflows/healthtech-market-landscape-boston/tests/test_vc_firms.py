@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from healthtech_market_landscape_boston.discovery.vc_firms import VCFirm, load_vc_firms
-from workflow_lab.components.web_scraper import Action
+from workflow_lab.components.web_scraper import PageAction
 
 FIRM = "- {firm_name: A, urls: ['https://a.com/portfolio'], focus: health_only}\n"
 
@@ -27,10 +27,10 @@ def test_firm_slug_source_and_actions():
         }
     )
     assert (firm.slug, firm.source_id) == ("f_prime_capital", "vc_f_prime_capital")
-    assert firm.scraper_actions == (
-        Action("click_until_gone", text="Load more", max_iterations=40),
-        Action("scroll_until_stable"),
-    )
+    assert firm.actions == [
+        PageAction(kind="click_until_gone", text="Load more", max_iterations=40),
+        PageAction(kind="scroll_until_stable"),
+    ]
 
 
 @pytest.mark.parametrize(

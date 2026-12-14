@@ -10,11 +10,13 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 
-from workflow_lab.components.text_to_structured_data import ExtractionRequest
-from workflow_lab.components.text_to_structured_data import extract as extract_rows
-from workflow_lab.components.web_scraper import AllBackendsFailed, FetchRequest
+from workflow_lab.components.text_to_structured_data import (
+    TextToStructuredDataInput,
+    text_to_structured_data,
+)
+from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
 
-from ..context import Context, get_context
+from ..context import USER_AGENT, Context, get_context
 from ..models import (
     EVENTS_TABLE,
     REVIEW_QUEUE_TABLE,
@@ -27,6 +29,7 @@ from .sources import SOURCES, NewsSource
 from .state import CollectState
 
 CACHE_DIR = "cache/extract"  # under the storage root
+MIN_CHARS = 500  # listing pages are short; the scraper's default (1500) is for full pages
 
 Node = Callable[[CollectState, Runtime[Context]], dict[str, Any]]
 
@@ -47,12 +50,17 @@ def make_scrape_node(source: NewsSource) -> Node:
         for i, (page, url) in enumerate(source.pages):
             if i:
                 time.sleep(source.crawl_delay_s)  # one page at a time, politely
-            try:
-                fetched = context.scraper.fetch_sync(
-                    url, FetchRequest(url=url, formats=("markdown",))
+            fetched = web_scraper(
+                WebScraperInput(
+                    url=url,
+                    formats=["markdown"],
+                    min_chars=MIN_CHARS,
+                    user_agent=USER_AGENT,
+                    backends=context.scraper_backends,
                 )
-            except AllBackendsFailed as exc:
-                errors.append(f"{source.name}/{page}: {exc}")
+            ).output
+            if not fetched.ok:
+                errors.append(f"{source.name}/{page}: {url}: {'; '.join(fetched.failures)}")
                 continue
 
             path = f"snapshots/news/{source.name}-{page}_{context.run_date.isoformat()}.md"
@@ -60,14 +68,14 @@ def make_scrape_node(source: NewsSource) -> Node:
             context.storage.write_text(path, text)
             snapshots.append(path)
 
-            result = extract_rows(
-                ExtractionRequest(
+            result = text_to_structured_data(
+                TextToStructuredDataInput(
                     text=text,
-                    row_model=EventRow,
-                    llm=context.llm,
                     instructions=source.instructions(context.run_date),
                     cache_dir=_local_cache_dir(context.storage_root),
-                )
+                ),
+                row_model=EventRow,
+                llm=context.llm,
             ).output
             review.extend(
                 ReviewItem(

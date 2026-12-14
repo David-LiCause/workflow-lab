@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from healthtech_market_landscape_boston import context as context_module
 from healthtech_market_landscape_boston.context import Context
+from healthtech_market_landscape_boston.discovery import nodes as nodes_module
 from healthtech_market_landscape_boston.discovery.graph import build_graph
 from healthtech_market_landscape_boston.discovery.nodes import split_long_lines
 from healthtech_market_landscape_boston.discovery.sources import SOURCES
@@ -20,7 +21,8 @@ from healthtech_market_landscape_boston.models import (
     ExtractedVC,
     ReviewItem,
 )
-from workflow_lab.components.web_scraper import Action, AllBackendsFailed, FetchResult
+from workflow_lab.components.web_scraper import PageAction, WebScraperOutput
+from workflow_lab.metrics import Metrics, Result
 
 DAY1, DAY2 = date(2026, 11, 25), date(2026, 12, 1)
 
@@ -78,18 +80,28 @@ INCUMBENT = {  # the incumbents report also lists Acme
 
 
 class FakeScraper:
+    """Stands in for ``web_scraper``; records each input."""
+
     def __init__(self):
         self.pages = dict(PAGES)
         self.failing: set[str] = set()
         self.calls = []
 
-    def fetch_sync(self, url, request):
-        self.calls.append(request)
+    def __call__(self, input):
+        self.calls.append(input)
+        url = input.url
         if url in self.failing:
-            raise AllBackendsFailed(f"{url}: crawl4ai: blocked")
-        return FetchResult(
-            url=url, final_url=url, status=200, backend="fake", markdown=self.pages[url]
-        )
+            output = WebScraperOutput(ok=False, url=url, failures=["crawl4ai: blocked"])
+        else:
+            output = WebScraperOutput(
+                ok=True,
+                url=url,
+                final_url=url,
+                status=200,
+                backend="crawl4ai",
+                markdown=self.pages[url],
+            )
+        return Result(output=output, metrics=Metrics())
 
 
 class FakeLLM:
@@ -114,7 +126,7 @@ class FakeLLM:
 @pytest.fixture
 def scraper(monkeypatch):
     fake = FakeScraper()
-    monkeypatch.setattr(context_module, "Scraper", lambda config: fake)
+    monkeypatch.setattr(nodes_module, "web_scraper", fake)
     return fake
 
 
@@ -151,8 +163,9 @@ def test_scrapes_each_page_with_the_firms_actions(tmp_path, graph, scraper, llm)
     assert not state.get("errors")
     assert [r.url for r in scraper.calls if "big.vc" in r.url] == BIG_FUND.urls
     request = next(r for r in scraper.calls if r.url == "https://big.vc/p1")
-    assert request.actions == (Action("click_until_gone", text="Load more"),)
-    assert request.formats == ("markdown",)
+    assert request.actions == [PageAction(kind="click_until_gone", text="Load more")]
+    assert request.formats == ["markdown"]
+    assert request.backends == ["crawl4ai"]  # no paid fallback unless use_unlocker
     assert state["vc_snapshots"]["vc_big_fund"] == [
         "snapshots/vc/big_fund-1_2026-11-25.md",
         "snapshots/vc/big_fund-2_2026-11-25.md",

@@ -2,83 +2,64 @@
 
 import pytest
 
-from workflow_lab.components.web_scraper import (
-    Action,
-    AllBackendsFailed,
-    BackendError,
-    Crawl4AIFetcher,
-    FetchRequest,
-    Scraper,
-    ScraperConfig,
-)
+from workflow_lab.components.web_scraper import PageAction, WebScraperInput, web_scraper
 
 pytestmark = pytest.mark.integration
 
 
-async def test_renders_javascript_content(site):
-    req = FetchRequest(url=f"{site}/list", required_selector=".portfolio-item", timeout_s=30)
-    result = await Crawl4AIFetcher().fetch(req)
-    assert result.status == 200 and result.backend == "crawl4ai"
-    assert 'class="portfolio-item"' in result.html  # absent from the static HTML
-    assert "Company 1 " in result.markdown
-
-
-async def test_click_until_gone_loads_everything(site):
-    req = FetchRequest(
-        url=f"{site}/list",
-        actions=(Action("click_until_gone", selector="button.load-more"),),
-        timeout_s=60,
+def scrape(site: str, path: str, **kwargs):
+    """Crawl4AI only, no fallback, no length check unless given."""
+    input = WebScraperInput(
+        url=f"{site}{path}", backends=["crawl4ai"], **{"min_chars": 0, "timeout_s": 60, **kwargs}
     )
-    result = await Crawl4AIFetcher().fetch(req)
-    assert result.html.count('class="portfolio-item"') == 15
-    assert "<button" not in result.html
+    return web_scraper(input).output
 
 
-async def test_click_until_gone_by_text(site):
-    req = FetchRequest(
-        url=f"{site}/text-button",
-        actions=(Action("click_until_gone", text="load more"),),
-        timeout_s=60,
+def test_renders_javascript_content(site):
+    out = scrape(site, "/list", required_selector=".portfolio-item", timeout_s=30)
+    assert out.ok and out.status == 200 and out.backend == "crawl4ai"
+    assert 'class="portfolio-item"' in out.html  # absent from the static HTML
+    assert "Company 1 " in out.markdown
+    assert out.content_sha256 and not out.failures
+
+
+def test_click_until_gone_loads_everything(site):
+    out = scrape(
+        site, "/list", actions=[PageAction(kind="click_until_gone", selector="button.load-more")]
     )
-    result = await Crawl4AIFetcher().fetch(req)
-    assert result.html.count('class="portfolio-item"') == 15  # hidden twin was skipped
+    assert out.html.count('class="portfolio-item"') == 15
+    assert "<button" not in out.html
 
 
-async def test_scroll_until_stable_loads_infinite_scroll(site):
-    result = await Crawl4AIFetcher().fetch(
-        FetchRequest(url=f"{site}/scroll", actions=(Action("scroll_until_stable"),), timeout_s=90)
+def test_click_until_gone_by_text(site):
+    out = scrape(
+        site, "/text-button", actions=[PageAction(kind="click_until_gone", text="load more")]
     )
-    assert result.html.count('class="portfolio-item"') == 40  # starts with 10
+    assert out.html.count('class="portfolio-item"') == 15  # hidden twin was skipped
 
 
-async def test_screenshot_is_png(site):
-    req = FetchRequest(
-        url=f"{site}/list",
-        formats=("screenshot",),
-        required_selector=".portfolio-item",
-        timeout_s=30,
+def test_scroll_until_stable_loads_infinite_scroll(site):
+    out = scrape(site, "/scroll", actions=[PageAction(kind="scroll_until_stable")], timeout_s=90)
+    assert out.html.count('class="portfolio-item"') == 40  # starts with 10
+
+
+def test_screenshot_is_png(site):
+    out = scrape(
+        site, "/list", formats=["screenshot"], required_selector=".portfolio-item", timeout_s=30
     )
-    result = await Crawl4AIFetcher().fetch(req)
-    assert result.screenshot_png.startswith(b"\x89PNG")
-    assert result.markdown is None and result.html is None
+    assert out.screenshot_png.startswith(b"\x89PNG")
+    assert out.markdown is None and out.html is None
 
 
-async def test_unreachable_host_raises_backend_error():
-    with pytest.raises(BackendError):
-        await Crawl4AIFetcher().fetch(FetchRequest(url="http://127.0.0.1:9/", timeout_s=10))
+def test_unreachable_host_is_a_failure():
+    out = web_scraper(
+        WebScraperInput(url="http://127.0.0.1:9/", backends=["crawl4ai"], timeout_s=10)
+    ).output
+    assert not out.ok and out.failures[0].startswith("crawl4ai: ")
 
 
-async def test_scraper_end_to_end(site):
-    cfg = ScraperConfig(fallbacks=[], min_chars=0)
-    req = FetchRequest(url=f"{site}/list", required_selector=".portfolio-item", timeout_s=30)
-    result = await Scraper(cfg).fetch(req.url, req)
-    assert result.content_sha256 and not result.warnings
-
-
-async def test_blocked_page_rejected_without_fallback(site):
+def test_blocked_page_rejected_without_fallback(site):
     # Crawl4AI's own anti-bot detection (or our validator) rejects the challenge page.
-    cfg = ScraperConfig(fallbacks=[], min_chars=0)
-    with pytest.raises(AllBackendsFailed, match="(?i)anti-bot|challenge"):
-        await Scraper(cfg).fetch(
-            f"{site}/blocked", FetchRequest(url=f"{site}/blocked", timeout_s=30)
-        )
+    out = scrape(site, "/blocked", timeout_s=30)
+    assert not out.ok
+    assert any(word in out.failures[0].lower() for word in ("anti-bot", "challenge"))
