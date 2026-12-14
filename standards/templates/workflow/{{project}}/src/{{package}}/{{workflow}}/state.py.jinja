@@ -1,0 +1,21 @@
+"""State passed between the {{workflow}} nodes. Plain data only: clients live on ``Context``."""
+
+from __future__ import annotations
+
+import operator
+from typing import Annotated, TypedDict
+
+from workflow_lab.metrics import Metrics
+
+from ..models import TODO_Row
+
+
+class {{Workflow}}State(TypedDict, total=False):
+    # Required in every workflow. Any node may append to them, including nodes run in parallel.
+    errors: Annotated[list[str], operator.add]  # expected failures; the run carries on
+    metrics: Annotated[list[Metrics], operator.add]  # one per component call
+
+    # Fields written by nodes that run in parallel need a reducer too.
+    TODO_rows: list[TODO_Row]
+    inserted: int  # from export
+    updated: int

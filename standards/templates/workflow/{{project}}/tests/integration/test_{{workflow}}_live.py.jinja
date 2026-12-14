@@ -1,0 +1,31 @@
+"""Integration tests for {{workflow}}. Only for projects with
+`requires_integration_tests: true` in README.md.
+
+Runs one source against the real service; checks the contract (it runs, rows are written, no
+errors), not output quality. Keep it to one or two cheap cases.
+Run: `uv run pytest -m integration workflows/{{project}}`
+Needs: TODO env vars in .env. Missing vars fail the test, not skip it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import pytest
+
+from {{package}}.context import Context
+from {{package}}.{{workflow}}.graph import graph
+
+pytestmark = pytest.mark.integration
+
+
+def test_TODO_live(tmp_path, require_env: Callable[..., dict[str, str]]) -> None:
+    require_env("TODO_ENV_VAR")
+    context = Context(
+        storage_root=str(tmp_path / "storage"),
+        database_url=f"sqlite:///{tmp_path}/live.db",
+    )
+    state = graph.invoke({}, context=context)  # calls the real services
+
+    assert not state.get("errors")
+    assert state.get("metrics")  # TODO: check the calls and cost it reports

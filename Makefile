@@ -16,5 +16,5 @@ studio: ## Start LangGraph Studio for the graphs in langgraph.json (http://127.0
 notebook: ## Open the marimo notebook for querying every workflow's data (notebooks/explore.py)
 	uv run marimo edit notebooks/explore.py
 
-conformance-test: ## Check every component against the standards (standards/conformance-tests)
+conformance-test: ## Check every component, client and workflow against the standards (standards/conformance-tests)
 	uv run pytest standards/conformance-tests -q --tb=line

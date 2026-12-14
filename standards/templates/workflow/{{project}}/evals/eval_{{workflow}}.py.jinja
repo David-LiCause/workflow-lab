@@ -1,0 +1,64 @@
+"""Evals for {{workflow}}. Only for projects with `requires_evals: true` in README.md.
+
+Runs the whole graph on saved inputs (page snapshots, report files) with the real model, and
+scores the rows it writes. Not run by pytest.
+Run: `uv run python workflows/{{project}}/evals/eval_{{workflow}}.py`
+"""
+
+from __future__ import annotations
+
+import tempfile
+from dataclasses import dataclass
+
+from pydantic_evals import Case, Dataset, increment_eval_metric
+from pydantic_evals.evaluators import Evaluator, EvaluatorContext
+
+from {{package}}.context import Context
+from {{package}}.{{workflow}}.graph import graph
+from {{package}}.models import TODO_TABLE, TODO_Row
+
+# Cases: a saved input and the rows expected from it. Add a case for each new failure.
+CASES = [
+    Case(name="TODO_case", inputs="TODO saved input", expected_output=["TODO expected key"]),
+]
+
+
+# Evaluators: code checks on the output rows. Use an LLM judge only for subjective quality.
+@dataclass
+class ExpectedRowsFound(Evaluator):
+    """Share of expected rows the workflow found."""
+
+    def evaluate(self, ctx: EvaluatorContext) -> float:
+        found = {row["TODO_key"] for row in ctx.output}
+        return len(found & set(ctx.expected_output)) / len(ctx.expected_output)
+
+
+@dataclass
+class NoDuplicates(Evaluator):
+    """No two rows share a key."""
+
+    def evaluate(self, ctx: EvaluatorContext) -> bool:
+        keys = [row["TODO_key"] for row in ctx.output]
+        return len(keys) == len(set(keys))
+
+
+dataset = Dataset(
+    name="{{workflow}}", cases=CASES, evaluators=[ExpectedRowsFound(), NoDuplicates()]
+)
+
+
+def task(inputs: str) -> list[dict]:
+    """Run the graph on one case in a temp folder; return the rows written."""
+    with tempfile.TemporaryDirectory() as tmp:
+        context = Context(storage_root=f"{tmp}/storage", database_url=f"sqlite:///{tmp}/eval.db")
+        context.storage.write_text("TODO/input.md", inputs)  # where the first node reads it
+        state = graph.invoke({}, context=context)
+        metrics = state.get("metrics", [])
+        increment_eval_metric("cost_usd", sum(m.cost_usd for m in metrics))
+        increment_eval_metric("errors", len(state.get("errors", [])))
+        return [row.model_dump(mode="json") for row in context.database.read(TODO_TABLE, TODO_Row)]
+
+
+if __name__ == "__main__":
+    report = dataset.evaluate_sync(task)
+    report.print(include_input=True, include_output=True)

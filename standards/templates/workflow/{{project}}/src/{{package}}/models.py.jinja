@@ -1,0 +1,19 @@
+"""Row models and table names. See ``README.md``.
+
+A table's row model is listed in its workflow's ``TABLES`` (``<workflow>/graph.py``), and the
+README's Outputs are generated from it: give it a docstring naming its key, and give every field
+a description.
+"""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+TODO_TABLE = "TODO_table"
+
+
+class TODO_Row(BaseModel):
+    """A row of the ``TODO_table`` table: TODO what one row is. Key: ``TODO_key``."""
+
+    TODO_key: str = Field(description="TODO: what makes a row unique.")
+    TODO_value: str = Field(description="TODO")

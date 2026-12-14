@@ -1,0 +1,34 @@
+"""{{workflow}} nodes. Each reads state, does one job, and returns a partial update.
+
+Keep nodes thin: get clients from the context, call components, return an update. Logic beyond
+that goes in a plain module next to this one (named for its job), or becomes a component.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langgraph.runtime import Runtime
+
+from ..context import Context, get_context
+from ..models import TODO_TABLE, TODO_Row
+from .state import {{Workflow}}State
+
+
+def TODO_step(state: {{Workflow}}State, runtime: Runtime[Context]) -> dict[str, Any]:
+    """TODO: one line on what it does."""
+    context = get_context(runtime)
+    # Call a component, passing clients from the context, e.g.
+    #   result = text_to_structured_data(TextToStructuredDataInput(...), llm=context.llm, ...)
+    # Record its metrics, and put expected failures in errors instead of raising:
+    #   return {"TODO_rows": rows, "metrics": [result.metrics]}
+    #   return {"errors": [f"{source}: {exc}"]}
+    raise NotImplementedError(context.TODO_setting)
+
+
+def export(state: {{Workflow}}State, runtime: Runtime[Context]) -> dict[str, Any]:
+    """Upsert the rows by key, so rerunning is harmless."""
+    database = get_context(runtime).database
+    database.ensure_table(TODO_TABLE, TODO_Row, key="TODO_key")
+    result = database.upsert(TODO_TABLE, state.get("TODO_rows", []))
+    return {"inserted": result.inserted, "updated": result.updated}
