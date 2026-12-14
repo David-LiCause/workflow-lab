@@ -1,50 +1,29 @@
-"""Turn Markdown or plain text into validated Pydantic rows using an LLM. See ``SPEC.md``."""
+"""Turn Markdown or plain text into validated Pydantic rows using an LLM. See ``README.md``."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-from dataclasses import dataclass
+import time
 from pathlib import Path
-from typing import Any, Generic, Literal, TypeVar
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from workflow_lab.llm import LLM, Message
-
-T = TypeVar("T", bound=BaseModel)
+from workflow_lab.clients.llm import LLM, Message
+from workflow_lab.components.text_to_structured_data.component_signature import (
+    ExtractedRow,
+    RejectedRow,
+    RejectionKind,
+    T,
+    TextToStructuredDataInput,
+    TextToStructuredDataOutput,
+)
+from workflow_lab.metrics import Metrics, Result
 
 _CACHE_VERSION = 1
-_Kind = Literal["validation_error", "low_confidence"]
 _HEADING = re.compile(r"^\s{0,3}#{1,6}(\s|$)")
-
-
-@dataclass
-class ExtractedRow(Generic[T]):
-    """A validated row plus the LLM's confidence in it."""
-
-    row: T
-    extraction_confidence: float
-    extraction_notes: str = ""
-
-
-@dataclass
-class RejectedRow:
-    """A row the LLM returned that was not accepted, with the reason."""
-
-    raw: dict[str, Any] | str
-    reason: str
-    kind: _Kind
-    extraction_confidence: float | None = None
-    extraction_notes: str = ""
-
-
-@dataclass
-class ExtractionResult(Generic[T]):
-    rows: list[ExtractedRow[T]]
-    rejected: list[RejectedRow]
 
 
 class _RawRow(BaseModel):
@@ -60,40 +39,35 @@ class _RawBatch(BaseModel):
     rows: list[_RawRow]
 
 
-def extract(
-    text: str,
-    row_model: type[T],
-    llm: LLM,
-    instructions: str | None = None,
-    *,
-    min_confidence: float = 0.5,
-    max_chunk_chars: int = 8000,
-    cache_dir: str | os.PathLike[str] | None = None,
-) -> ExtractionResult[T]:
-    """Extract ``row_model`` rows from ``text`` with ``llm``.
+def text_to_structured_data(
+    input: TextToStructuredDataInput, *, row_model: type[T], llm: LLM
+) -> Result[TextToStructuredDataOutput[T]]:
+    """Extract ``row_model`` rows from text with an LLM.
 
-    Splits long text into chunks, validates each returned row, and sorts rows into ``rows`` or
-    ``rejected`` (failed validation, or confidence below ``min_confidence``). With ``cache_dir``,
-    repeat calls on the same text, row model, instructions and model make no LLM call.
+    ``row_model`` is the Pydantic model for one row; every field needs a description, which tells
+    the LLM what to put in it. Long text is split into chunks, one LLM call each. Each returned
+    row is validated against ``row_model`` and sorted into ``rows`` or ``rejected`` (failed
+    validation, or confidence below ``min_confidence``). With ``cache_dir``, a repeat call on the
+    same text, row model, instructions and model makes no LLM call.
 
-    Raises ``ValueError`` for an invalid ``min_confidence`` or ``max_chunk_chars``; LLM errors
-    propagate.
+    Raises ``ValueError`` if a row model field has no description; LLM errors propagate.
     """
-    if not 0 <= min_confidence <= 1:
-        raise ValueError(f"min_confidence must be between 0 and 1, got {min_confidence}")
-    if max_chunk_chars < 1:
-        raise ValueError(f"max_chunk_chars must be at least 1, got {max_chunk_chars}")
+    start = time.perf_counter()
     _require_field_descriptions(row_model)
-    if not text.strip():
-        return ExtractionResult(rows=[], rejected=[])
-
-    cache_path = _cache_path(cache_dir, text, row_model, instructions, llm)
-    raw_rows = _read_cache(cache_path) if cache_path else None
-    if raw_rows is None:
-        raw_rows = _call_llm(text, row_model, llm, instructions, max_chunk_chars)
-        if cache_path:
-            _write_cache(cache_path, raw_rows)
-    return _sort_rows(raw_rows, row_model, min_confidence)
+    llm_calls = 0
+    if not input.text.strip():
+        output: TextToStructuredDataOutput[T] = TextToStructuredDataOutput(rows=[], rejected=[])
+    else:
+        cache_path = _cache_path(input, row_model, llm)
+        raw_rows = _read_cache(cache_path) if cache_path else None
+        if raw_rows is None:
+            raw_rows, llm_calls = _call_llm(input, row_model, llm)
+            if cache_path:
+                _write_cache(cache_path, raw_rows)
+        output = _sort_rows(raw_rows, row_model, input.min_confidence)
+    # Tokens and cost stay zero until the LLM client reports usage.
+    metrics = Metrics(duration_s=time.perf_counter() - start, llm_calls=llm_calls)
+    return Result(output=output, metrics=metrics)
 
 
 def split_into_chunks(text: str, max_chars: int) -> list[str]:
@@ -195,26 +169,27 @@ def _messages(chunk: str, row_model: type[BaseModel], instructions: str | None) 
     system = _SYSTEM_PROMPT.format(schema=json.dumps(row_model.model_json_schema(), indent=2))
     if instructions:
         system += f"\n\nAdditional instructions:\n{instructions}"
-    return [Message("system", system), Message("user", f"<text>\n{chunk}\n</text>")]
+    return [
+        Message(role="system", content=system),
+        Message(role="user", content=f"<text>\n{chunk}\n</text>"),
+    ]
 
 
 def _call_llm(
-    text: str,
-    row_model: type[BaseModel],
-    llm: LLM,
-    instructions: str | None,
-    max_chunk_chars: int,
-) -> list[_RawRow]:
+    input: TextToStructuredDataInput, row_model: type[BaseModel], llm: LLM
+) -> tuple[list[_RawRow], int]:
+    """The raw rows from every chunk, and the number of LLM calls made."""
     raw_rows: list[_RawRow] = []
-    for chunk in split_into_chunks(text, max_chunk_chars):
-        batch = llm.complete_structured(_messages(chunk, row_model, instructions), _RawBatch)
-        raw_rows.extend(batch.rows)
-    return raw_rows
+    chunks = split_into_chunks(input.text, input.max_chunk_chars)
+    for chunk in chunks:
+        messages = _messages(chunk, row_model, input.instructions)
+        raw_rows.extend(llm.complete_structured(messages, _RawBatch).rows)
+    return raw_rows, len(chunks)
 
 
 def _sort_rows(
     raw_rows: list[_RawRow], row_model: type[T], min_confidence: float
-) -> ExtractionResult[T]:
+) -> TextToStructuredDataOutput[T]:
     rows: list[ExtractedRow[T]] = []
     rejected: list[RejectedRow] = []
     for raw in raw_rows:
@@ -223,7 +198,7 @@ def _sort_rows(
             rows.append(outcome)
         else:
             rejected.append(outcome)
-    return ExtractionResult(rows=rows, rejected=rejected)
+    return TextToStructuredDataOutput(rows=rows, rejected=rejected)
 
 
 def _classify(
@@ -232,8 +207,14 @@ def _classify(
     """Validate one raw row (R6-R11): validation first, then confidence."""
     confidence, notes = raw.extraction_confidence, raw.extraction_notes
 
-    def reject(data: dict[str, Any] | str, reason: str, kind: _Kind) -> RejectedRow:
-        return RejectedRow(data, reason, kind, confidence, notes)
+    def reject(data: dict[str, Any] | str, reason: str, kind: RejectionKind) -> RejectedRow:
+        return RejectedRow(
+            raw=data,
+            reason=reason,
+            kind=kind,
+            extraction_confidence=confidence,
+            extraction_notes=notes,
+        )
 
     try:
         data = json.loads(raw.data_json)
@@ -252,29 +233,25 @@ def _classify(
     if confidence < min_confidence:
         reason = f"extraction_confidence {confidence} is below min_confidence {min_confidence}"
         return reject(data, reason, "low_confidence")
-    return ExtractedRow(row, confidence, notes)
+    return ExtractedRow(row=row, extraction_confidence=confidence, extraction_notes=notes)
 
 
 def _cache_path(
-    cache_dir: str | os.PathLike[str] | None,
-    text: str,
-    row_model: type[BaseModel],
-    instructions: str | None,
-    llm: LLM,
+    input: TextToStructuredDataInput, row_model: type[BaseModel], llm: LLM
 ) -> Path | None:
-    if cache_dir is None:
+    if input.cache_dir is None:
         return None
     key_material = json.dumps(
         {
-            "text": text,
+            "text": input.text,
             "schema": row_model.model_json_schema(),
-            "instructions": instructions,
+            "instructions": input.instructions,
             "model": getattr(llm, "model", None) or type(llm).__name__,
         },
         sort_keys=True,
     )
     digest = hashlib.sha256(key_material.encode()).hexdigest()
-    return Path(cache_dir) / f"{digest}.json"
+    return input.cache_dir / f"{digest}.json"
 
 
 def _read_cache(path: Path) -> list[_RawRow] | None:

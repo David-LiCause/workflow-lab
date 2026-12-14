@@ -10,14 +10,15 @@ from __future__ import annotations
 
 import asyncio
 import os
+from datetime import UTC, datetime
 
 try:
     import httpx
 except ImportError:  # optional `scraper` extra; BrightDataFetcher.fetch raises a clear error
     httpx = None  # type: ignore[assignment]
 
+from ..component_signature import WebScraperInput, WebScraperOutput
 from ..errors import BackendError, BackendUnavailable
-from ..models import FetchRequest, FetchResult
 
 API_URL = "https://api.brightdata.com/request"
 API_KEY_ENV = "BRIGHTDATA_API_KEY"
@@ -30,7 +31,7 @@ COST_PER_REQUEST_USD = 0.0015
 class BrightDataFetcher:
     """Fallback backend. Calls Bright Data's Web Unlocker API.
 
-    Web Unlocker is a single fetch: it can't click or scroll, so `request.actions` are ignored.
+    Web Unlocker is a single fetch: it can't click or scroll, so `input.actions` are ignored.
     Markdown and HTML are separate requests (each billed), so asking for both costs two.
     Screenshots are not supported.
     """
@@ -49,8 +50,10 @@ class BrightDataFetcher:
         self.zone = zone or os.environ.get(ZONE_ENV)
         self.country = country  # optional two-letter geo, e.g. "us"
         self._client = client  # injectable for tests
+        self.calls = 0
+        self.cost_usd = 0.0
 
-    async def fetch(self, request: FetchRequest) -> FetchResult:
+    async def fetch(self, request: WebScraperInput) -> WebScraperOutput:
         if httpx is None:  # missing dependency is a setup error, not a fetch failure
             raise ImportError(
                 "httpx is not installed. Install the `scraper` extra: `uv sync --extra scraper`."
@@ -82,25 +85,28 @@ class BrightDataFetcher:
         primary = md_resp or html_resp
         assert primary is not None
 
-        return FetchResult(
+        return WebScraperOutput(
+            ok=True,
             url=request.url,
             final_url=request.url,  # Web Unlocker doesn't report redirects
             status=_target_status(primary),
-            backend=self.name,
+            backend="brightdata",
+            fetched_at=datetime.now(UTC),
             html=html_resp.text if html_resp is not None else None,
             markdown=md_resp.text if md_resp is not None else None,
-            cost_estimate_usd=COST_PER_REQUEST_USD * len(responses),
             warnings=warnings,
         )
 
     async def _call(
-        self, client: httpx.AsyncClient, request: FetchRequest, *, markdown: bool
+        self, client: httpx.AsyncClient, request: WebScraperInput, *, markdown: bool
     ) -> httpx.Response:
         payload: dict[str, str] = {"zone": self.zone or "", "url": request.url, "format": "raw"}
         if markdown:
             payload["data_format"] = "markdown"
         if self.country:
             payload["country"] = self.country
+        self.calls += 1  # billed per request sent
+        self.cost_usd += COST_PER_REQUEST_USD
         try:
             response = await client.post(
                 API_URL,

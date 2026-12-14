@@ -1,30 +1,11 @@
-"""Configurable web scraping with backend escalation. See ``SPEC.md`` for the rules."""
+"""web_scraper: see ``README.md``."""
 
-from .backends import BrightDataFetcher, Crawl4AIFetcher, Fetcher
-from .config import ScraperConfig, SiteConfig
-from .errors import (
-    AllBackendsFailed,
-    BackendError,
-    BackendUnavailable,
-    ScraperError,
-    ValidationFailed,
+from workflow_lab.components.web_scraper.component_signature import (
+    PageAction,
+    WebScraperInput,
+    WebScraperOutput,
 )
-from .models import Action, FetchRequest, FetchResult
-from .scraper import Scraper
+from workflow_lab.components.web_scraper.web_scraper import web_scraper
 
-__all__ = [
-    "Action",
-    "AllBackendsFailed",
-    "BackendError",
-    "BackendUnavailable",
-    "BrightDataFetcher",
-    "Crawl4AIFetcher",
-    "FetchRequest",
-    "FetchResult",
-    "Fetcher",
-    "Scraper",
-    "ScraperConfig",
-    "ScraperError",
-    "SiteConfig",
-    "ValidationFailed",
-]
+# Exactly one function (the entry point), plus Pydantic models and exceptions.
+__all__ = ["PageAction", "WebScraperInput", "WebScraperOutput", "web_scraper"]

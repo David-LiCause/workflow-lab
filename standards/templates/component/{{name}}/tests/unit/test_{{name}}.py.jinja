@@ -1,0 +1,20 @@
+"""Unit tests for {{name}}.
+
+No network, API keys or real LLM calls: use fakes (MockLLM, tmp_path, in-memory SQLite).
+Integration tests, if any, are in ../integration/.
+"""
+
+from __future__ import annotations
+
+from workflow_lab.components.{{name}} import {{Name}}Input, {{name}}
+
+
+def test_TODO_behavior() -> None:
+    result = {{name}}({{Name}}Input(TODO_text="TODO input"))
+    assert result.output.TODO_result == "TODO expected output"  # fails until implemented
+
+
+def test_reports_metrics() -> None:
+    result = {{name}}({{Name}}Input(TODO_text="TODO input"))
+    assert result.metrics.duration_s > 0
+    assert result.metrics.cost_usd == 0.0  # TODO: expected cost with fakes

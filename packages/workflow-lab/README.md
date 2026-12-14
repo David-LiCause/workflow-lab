@@ -9,21 +9,27 @@ workflow nodes call. It's one package in the
 
 ```
 src/workflow_lab/
-  llm/          # LLM interface + MockLLM, so model providers and mocks are swappable
+  clients/      # shared connections to outside systems, built once per run
   components/   # reusable building blocks that workflow nodes call
 ```
 
 | Folder | Holds | Status |
 | --- | --- | --- |
-| `llm/` | `LLM` interface (`complete`, `complete_structured`), `Message`, `MockLLM`, `ClaudeLLM` | Done. `ClaudeLLM` needs the `llm` extra |
-| `components/` | `text_to_structured_data` (text → structured rows), `db` (database read/write), `storage` (file read/write), `web_scraper` (page fetching) | `storage`, `db`, `text_to_structured_data`, `web_scraper` done |
+| `clients/` | `database` (SQL rows), `llm` (Claude), `storage` (file read/write) | Done |
+| `components/` | `text_to_structured_data` (text → structured rows), `web_scraper` (page fetching) | Done |
+
+### Clients
+
+| Client | What it does | Extra |
+| --- | --- | --- |
+| [`database`](src/workflow_lab/clients/database/README.md) | Store and read Pydantic rows in a SQL database: SQLite now, Postgres later by changing the URL | `db` |
+| [`llm`](src/workflow_lab/clients/llm/README.md) | Claude through the Anthropic API: text and structured replies | `llm` |
+| [`storage`](src/workflow_lab/clients/storage/README.md) | Read, write and list files under one root: local path now, `s3://` / `gs://` later | `storage` |
 
 ### Components
 
 | Component | What it does | Extra |
 | --- | --- | --- |
-| [`storage`](src/workflow_lab/components/storage/README.md) | Read, write and list files under one root: local path now, `s3://` / `gs://` later | `storage` |
-| [`db`](src/workflow_lab/components/db/README.md) | Store and read Pydantic rows in a SQL database: SQLite now, Postgres later by changing the URL | `db` |
 | [`text_to_structured_data`](src/workflow_lab/components/text_to_structured_data/README.md) | Turn Markdown or plain text into validated Pydantic rows with an LLM; bad or low-confidence rows are returned as rejected, with the reason | `llm` |
 | [`web_scraper`](src/workflow_lab/components/web_scraper/README.md) | Fetch a page (including JavaScript-rendered content) as Markdown, HTML or a screenshot; escalates from a local browser (Crawl4AI) to Bright Data when blocked | `scraper` |
 
@@ -49,24 +55,24 @@ uv run pytest && uv run ruff check .
 
 | Tier | Where | Runs | Needs |
 | --- | --- | --- | --- |
-| Unit | `tests/components/<name>/test_<name>.py` | By default | Nothing: fakes, temp files, local SQLite |
-| Integration | `tests/components/<name>/integration/` | Only with `-m integration` | Real services and keys from `.env` |
+| Unit | `src/workflow_lab/{components,clients}/<name>/tests/unit/` | By default | Nothing: fakes, temp files, local SQLite |
+| Integration | `src/workflow_lab/{components,clients}/<name>/tests/integration/` | Only with `-m integration` | Real services and keys from `.env` |
 
 ```bash
 uv run pytest                                      # unit only (default)
 uv run pytest -m integration                       # all integration tests
-uv run pytest -m integration packages/workflow-lab/tests/components/db   # one component
+uv run pytest -m integration packages/workflow-lab/src/workflow_lab/clients/database   # one client
 ```
 
 - Copy the root `.env.example` to `.env` (workspace root) and fill in what you need.
 - `ANTHROPIC_API_KEY` is optional locally: if you are signed in with `ant auth login`, the
   Anthropic SDK uses that sign-in. Set the key for unattended runs (CI or cloud jobs). Claude tests
   use the `require_anthropic_credentials` fixture, which **fails** if neither is available.
-- Other integration tests call `require_env("VAR")` (from `tests/conftest.py`), which **fails** the test
+- Other integration tests call `require_env("VAR")` (from `packages/workflow-lab/conftest.py`), which **fails** the test
   when a variable is missing, so an unrun test is visible.
 - Use dedicated test resources, unique names or prefixes per run, and clean up afterwards.
 
-### Local Postgres for `db` integration tests
+### Local Postgres for `database` integration tests
 
 ```bash
 docker run -d --rm --name workflow-lab-test-db -e POSTGRES_PASSWORD=postgres \
@@ -74,7 +80,7 @@ docker run -d --rm --name workflow-lab-test-db -e POSTGRES_PASSWORD=postgres \
 ```
 
 Then put this in `.env` and run
-`uv run pytest -m integration packages/workflow-lab/tests/components/db`:
+`uv run pytest -m integration packages/workflow-lab/src/workflow_lab/clients/database`:
 
 ```
 TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/workflow_lab_test

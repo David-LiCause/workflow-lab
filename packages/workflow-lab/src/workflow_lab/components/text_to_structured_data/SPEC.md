@@ -11,44 +11,44 @@ row model. Rows that fail validation or confidence are returned separately, not 
 T = TypeVar("T", bound=BaseModel)
 
 
-@dataclass
-class ExtractedRow(Generic[T]):
+class TextToStructuredDataInput(BaseModel):
+    text: str
+    instructions: str | None = None
+    min_confidence: float = 0.5  # 0-1
+    max_chunk_chars: int = 8000  # >= 1
+    cache_dir: Path | None = None
+
+
+class ExtractedRow(BaseModel, Generic[T]):
     row: T  # validated instance of row_model
     extraction_confidence: float  # 0-1, from the LLM
-    extraction_notes: str
+    extraction_notes: str = ""
 
 
-@dataclass
-class RejectedRow:
+class RejectedRow(BaseModel):
     raw: dict[str, Any] | str  # the LLM's row data (parsed JSON object, or the raw string)
     reason: str  # validation error text, or why confidence was too low
     kind: Literal["validation_error", "low_confidence"]
-    extraction_confidence: float | None
-    extraction_notes: str
+    extraction_confidence: float | None = None
+    extraction_notes: str = ""
 
 
-@dataclass
-class ExtractionResult(Generic[T]):
+class TextToStructuredDataOutput(BaseModel, Generic[T]):
     rows: list[ExtractedRow[T]]
     rejected: list[RejectedRow]
 
 
-def extract(
-    text: str,
-    row_model: type[T],
-    llm: LLM,
-    instructions: str | None = None,
-    *,
-    min_confidence: float = 0.5,
-    max_chunk_chars: int = 8000,
-    cache_dir: str | os.PathLike[str] | None = None,
-) -> ExtractionResult[T]: ...
+def text_to_structured_data(
+    input: TextToStructuredDataInput, *, row_model: type[T], llm: LLM
+) -> Result[TextToStructuredDataOutput[T]]: ...
 
 
-def split_into_chunks(text: str, max_chars: int) -> list[str]: ...
+def split_into_chunks(text: str, max_chars: int) -> list[str]: ...  # internal, tested directly
 ```
 
-LLM interface used: `llm.complete_structured(messages, schema)` and `llm.model` (see `llm/`).
+LLM interface used: `llm.complete_structured(messages, schema)` and `llm.model` (see
+`workflow_lab.clients.llm`). Metrics: `llm_calls` is the number of chunks sent; tokens and cost
+are 0 until the client reports usage.
 
 ## 3. Inputs and outputs
 
@@ -62,7 +62,7 @@ LLM interface used: `llm.complete_structured(messages, schema)` and `llm.model` 
 - `min_confidence`: rows with `extraction_confidence` below this are rejected.
 - `max_chunk_chars`: target maximum size of one chunk sent to the LLM.
 - `cache_dir`: if given, results are cached there as JSON files.
-- Output: `ExtractionResult`; `rows` and `rejected` are in text order.
+- Output: `TextToStructuredDataOutput`, in `Result.output`; `rows` and `rejected` are in text order.
 
 ## 4. Behavior rules
 
@@ -98,7 +98,7 @@ LLM interface used: `llm.complete_structured(messages, schema)` and `llm.model` 
 - **R17** A corrupt or unreadable cache file is treated as a miss and overwritten.
 - **R18** Without `cache_dir`, no files are written.
 - **R19** Every top-level field of `row_model` must have a non-empty description. Otherwise
-  `extract` raises `ValueError` naming the fields without one, before any LLM call (also for
+  `text_to_structured_data` raises `ValueError` naming the fields without one, before any LLM call (also for
   empty text).
 
 ## 5. Errors
@@ -112,7 +112,7 @@ LLM interface used: `llm.complete_structured(messages, schema)` and `llm.model` 
 ## 6. Config and dependencies
 
 - Needs `pydantic` (extra `llm`). The component itself imports no provider SDK.
-- The real client is `llm.ClaudeLLM` (extra `llm`: `anthropic`, `python-dotenv`); it reads
+- The real client is `workflow_lab.clients.llm.LLM` (extra `llm`: `anthropic`, `python-dotenv`); it reads
   `ANTHROPIC_API_KEY` from the environment or `.env`. See `.env.example`.
 
 ## 7. Out of scope

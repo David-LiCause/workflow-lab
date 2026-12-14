@@ -1,13 +1,15 @@
-"""Crawl4AI backend: local Playwright-based crawler (the default backend)."""
+"""Crawl4AI backend: a local headless browser (the default backend). Opens a new browser for
+each fetch, so nothing is kept between calls."""
 
 from __future__ import annotations
 
 import base64
 import json
+from datetime import UTC, datetime
 from typing import Any
 
+from ..component_signature import PageAction, WebScraperInput, WebScraperOutput
 from ..errors import BackendError
-from ..models import Action, FetchRequest, FetchResult
 
 # Pause between scroll steps when loading lazy content (seconds).
 SCROLL_DELAY_S = 0.5
@@ -67,7 +69,7 @@ def _scroll_until_stable_js(max_iterations: int) -> str:
     )
 
 
-def _wait_for_expr(action: Action) -> str | None:
+def _wait_for_expr(action: PageAction) -> str | None:
     """Crawl4AI `wait_for` syntax: 'css:<selector>' or 'js:() => <condition>'."""
     if action.selector:
         return f"css:{action.selector}"
@@ -76,8 +78,8 @@ def _wait_for_expr(action: Action) -> str | None:
     return None
 
 
-def build_run_options(request: FetchRequest) -> tuple[dict[str, Any], list[str]]:
-    """Translate a FetchRequest into CrawlerRunConfig kwargs (plain dict, easy to unit test).
+def build_run_options(request: WebScraperInput) -> tuple[dict[str, Any], list[str]]:
+    """Translate the input into CrawlerRunConfig kwargs (plain dict, easy to unit test).
 
     Returns (kwargs, warnings).
     """
@@ -95,17 +97,14 @@ def build_run_options(request: FetchRequest) -> tuple[dict[str, Any], list[str]]
             kwargs["scroll_delay"] = SCROLL_DELAY_S
         elif action.kind == "scroll_until_stable":
             js_snippets.append(_scroll_until_stable_js(action.max_iterations))
-        elif action.kind == "click_until_gone":
-            if not action.selector and not action.text:
-                raise ValueError("click_until_gone requires a selector or text")
+        elif action.kind == "click_until_gone":  # PageAction ensures a selector or text
             js_snippets.append(
                 _click_until_gone_js(action.selector, action.text, action.max_iterations)
             )
         elif action.kind == "wait_for":
             expr = _wait_for_expr(action)
-            if expr is None:
-                raise ValueError("wait_for requires a selector or js condition")
-            wait_exprs.append(expr)
+            if expr is not None:  # PageAction ensures a selector or js
+                wait_exprs.append(expr)
 
     if js_snippets:
         kwargs["js_code"] = js_snippets
@@ -127,8 +126,10 @@ class Crawl4AIFetcher:
     def __init__(self, user_agent: str | None = None, headless: bool = True) -> None:
         self.user_agent = user_agent
         self.headless = headless
+        self.calls = 0
+        self.cost_usd = 0.0  # local browser: free
 
-    async def fetch(self, request: FetchRequest) -> FetchResult:
+    async def fetch(self, request: WebScraperInput) -> WebScraperOutput:
         try:
             from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
         except ImportError as exc:  # missing dependency is a setup error, not a fetch failure
@@ -147,6 +148,7 @@ class Crawl4AIFetcher:
         run_kwargs, warnings = build_run_options(request)
         run_config = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, **run_kwargs)
 
+        self.calls += 1
         try:
             async with AsyncWebCrawler(config=BrowserConfig(**browser_kwargs)) as crawler:
                 crawl = await crawler.arun(url=request.url, config=run_config)
@@ -159,7 +161,7 @@ class Crawl4AIFetcher:
         return self._to_result(request, crawl, warnings)
 
     @staticmethod
-    def _to_result(request: FetchRequest, crawl: Any, warnings: list[str]) -> FetchResult:
+    def _to_result(request: WebScraperInput, crawl: Any, warnings: list[str]) -> WebScraperOutput:
         markdown = None
         if "markdown" in request.formats and crawl.markdown is not None:
             # MarkdownGenerationResult (str() gives raw_markdown) or a plain str on older versions
@@ -169,14 +171,15 @@ class Crawl4AIFetcher:
         if "screenshot" in request.formats and crawl.screenshot:
             screenshot = base64.b64decode(crawl.screenshot)
 
-        return FetchResult(
+        return WebScraperOutput(
+            ok=True,
             url=request.url,
             final_url=getattr(crawl, "redirected_url", None) or crawl.url,
             status=crawl.status_code or 0,
-            backend=Crawl4AIFetcher.name,
+            backend="crawl4ai",
+            fetched_at=datetime.now(UTC),
             html=crawl.html if "html" in request.formats else None,
             markdown=markdown,
             screenshot_png=screenshot,
-            cost_estimate_usd=0.0,
             warnings=warnings,
         )

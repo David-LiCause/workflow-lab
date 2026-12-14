@@ -1,0 +1,15 @@
+"""Unit tests for {{name}}.
+
+No network or API keys. Run the real class against something local (in-memory SQLite, tmp_path).
+If there is nothing local to run against, use a stand-in kept in this client's tests/ folder.
+Integration tests, if any, are in ../integration/.
+"""
+
+from __future__ import annotations
+
+from workflow_lab.clients.{{name}} import {{Name}}
+
+
+def test_TODO_behavior() -> None:
+    client = {{Name}}(TODO_setting="TODO local setting")
+    assert client.TODO_method("TODO input") == "TODO expected output"  # fails until implemented

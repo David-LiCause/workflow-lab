@@ -9,140 +9,86 @@ fetch escalates to a Bright Data Web Unlocker fallback. It returns pages, not ex
 ## 2. Interface
 
 ```python
-@dataclass(frozen=True)
-class Action:
+class PageAction(BaseModel):  # frozen
     kind: Literal["scroll_to_bottom", "scroll_until_stable", "click_until_gone", "wait_for"]
     selector: str | None = None  # CSS selector (click_until_gone, wait_for)
     text: str | None = None  # visible label to click (click_until_gone)
     js: str | None = None  # JS condition (wait_for)
-    max_iterations: int = 20  # cap for click_until_gone and scroll_until_stable
+    max_iterations: int = 20  # >= 1; cap for click_until_gone and scroll_until_stable
 
 
-@dataclass(frozen=True)
-class FetchRequest:
+class WebScraperInput(BaseModel):
     url: str
-    render: bool = True  # run JavaScript in a real browser
-    actions: tuple[Action, ...] = ()
-    formats: tuple[Literal["markdown", "html", "screenshot"], ...] = ("markdown", "html")
-    timeout_s: float = 60.0
+    formats: list[Literal["markdown", "html", "screenshot"]] = ["markdown", "html"]  # not empty
+    actions: list[PageAction] = []
     required_selector: str | None = None
-    min_chars: int = 0
+    min_chars: int = 1500  # >= 0
+    timeout_s: float = 60.0  # > 0
+    render: bool = True  # run JavaScript (Crawl4AI)
+    user_agent: str | None = None  # Crawl4AI; None keeps the browser's own
+    backends: list[Literal["crawl4ai", "brightdata"]] = ["crawl4ai", "brightdata"]  # not empty
 
 
-@dataclass
-class FetchResult:
+class WebScraperOutput(BaseModel):
+    ok: bool
     url: str
-    final_url: str
-    status: int
-    backend: str  # which backend produced this result
-    fetched_at: datetime  # UTC
-    html: str | None = None
+    final_url: str | None = None
+    status: int | None = None
+    backend: Literal["crawl4ai", "brightdata"] | None = None
+    fetched_at: datetime | None = None  # UTC
     markdown: str | None = None
+    html: str | None = None
     screenshot_png: bytes | None = None
     content_sha256: str | None = None
-    cost_estimate_usd: float = 0.0
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[str] = []
+    failures: list[str] = []
 
 
-@dataclass
-class SiteConfig:
-    backend: str | None = None
-    actions: tuple[Action, ...] = ()
-    required_selector: str | None = None
-    min_chars: int | None = None
-    rate_limit_s: float | None = None  # reserved, not enforced
-
-
-@dataclass
-class ScraperConfig:
-    backend: str = "crawl4ai"
-    fallbacks: list[str] = ["brightdata"]
-    min_chars: int = 1500
-    rate_limit_s: float = 3.0  # reserved, not enforced
-    user_agent: str = "web-scraper (set a contact here)"
-    sites: dict[str, SiteConfig] = {}  # host -> overrides
-
-    @classmethod
-    def from_yaml(cls, path: str | Path) -> ScraperConfig: ...  # not implemented
-
-
-class Fetcher(Protocol):
-    name: str
-
-    async def fetch(self, request: FetchRequest) -> FetchResult: ...
-
-
-class Scraper:
-    def __init__(
-        self,
-        config: ScraperConfig | None = None,
-        backends: dict[str, Fetcher] | None = None,
-    ) -> None: ...
-
-    backends: dict[str, Fetcher]
-
-    async def fetch(self, url: str, request: FetchRequest | None = None) -> FetchResult: ...
-    def fetch_sync(self, url: str, request: FetchRequest | None = None) -> FetchResult: ...
-
-
-class Crawl4AIFetcher:  # name = "crawl4ai"
-    def __init__(self, user_agent: str | None = None, headless: bool = True) -> None: ...
-
-
-class BrightDataFetcher:  # name = "brightdata"
-    def __init__(
-        self,
-        api_key: str | None = None,
-        zone: str | None = None,
-        country: str | None = None,
-        client: httpx.AsyncClient | None = None,
-    ) -> None: ...
-
-
-def validate(request: FetchRequest, result: FetchResult) -> list[str]: ...  # in .validation
+def web_scraper(input: WebScraperInput) -> Result[WebScraperOutput]: ...
 ```
+
+Internal (not exported): `Crawl4AIFetcher`, `BrightDataFetcher` (in `backends/`), `validate`
+(in `validation.py`), and `BackendError` / `BackendUnavailable` (in `errors.py`).
 
 ## 3. Inputs and outputs
 
-- `url`: the page to fetch. When `request` is omitted, `FetchRequest(url=url)` is used.
-- `request`: per-call options. Fields the caller sets win over site config and config defaults.
 - `formats`: which of `markdown`, `html`, `screenshot` to capture. Only the requested formats are
-  filled in on the result.
-- `Scraper.fetch` returns one valid `FetchResult` (a failed fetch raises, so a result is never
-  partial). `content_sha256` is set; `warnings` lists earlier backend failures and backend notes.
-- `validate` returns a list of problem strings. An empty list means the result is valid.
+  filled in on the output.
+- `backends`: tried in order; each next one only when the ones before fail.
+- `web_scraper` always returns an output. With `ok` true it holds one valid page; with `ok` false
+  only `url` and `failures` are set, so a result is never partial.
+- `Result.metrics`: `cost_usd` (Bright Data requests), `duration_s`, and `service_calls`
+  (requests per backend that made any, e.g. `{"crawl4ai": 1, "brightdata": 2}`).
 
 ## 4. Behavior rules
 
-### Routing and escalation (`Scraper`)
+### Escalation (`web_scraper`)
 
-- **R1** `fetch` calls the primary backend first and returns its result when it is valid. A result
-  that needed no escalation has no warnings.
-- **R2** The backend chain is the site's `backend` (sites match on the URL's exact host, including
-  any port) or else `config.backend`, followed by `config.fallbacks` in order. The primary is not
-  repeated if it also appears in `fallbacks`.
-- **R3** A backend name in the chain that is not in `Scraper.backends` raises `ValueError` naming
-  it, before any fetch.
-- **R4** Site config fills in what the request leaves unset: `actions`, `required_selector` and
-  `min_chars`. Fields set on the request win. `min_chars` falls back request, then site, then
-  `config.min_chars`.
-- **R5** A `BackendError` (including `BackendUnavailable`) from a backend is recorded and the next
-  backend in the chain is tried.
-- **R6** A result with validation problems (R14 to R18) is recorded and the next backend is tried.
-- **R7** A valid result that follows failures gets one warning per failure, in order:
-  `earlier attempt failed: <backend>: <reason>`.
-- **R8** If every backend fails, `fetch` raises `AllBackendsFailed` with the message
-  `<url>: <backend>: <reason> | <backend>: <reason> ...`.
-- **R9** `NotImplementedError` from a backend is not escalated; it propagates unchanged, so a
-  placeholder backend is visible rather than silently skipped.
+- **R1** The first backend in `backends` is called first and its page is returned when it is
+  valid. A page that needed no escalation has no `failures`.
+- **R2** Backends run in the order given, each at most once (repeats are ignored). Backends not
+  listed are never called.
+- **R3** Each call builds fresh backends (a new browser, a new HTTP client), so calls share no
+  state.
+- **R4** A `BackendError` (including `BackendUnavailable`) from a backend is recorded in
+  `failures` and the next backend is tried.
+- **R5** A page with validation problems (R14 to R18) is recorded in `failures` and the next
+  backend is tried.
+- **R6** Each failure is recorded as `<backend>: <reason>`, in order. A valid page that follows
+  failures keeps them in `failures`.
+- **R7** `ok` is true on a valid page. `warnings` holds the backend's own notes (R22, R30).
+- **R8** If every backend fails, the output has `ok=False`, the `url`, and every failure. Nothing
+  is raised.
+- **R9** Any other exception from a backend (such as `ImportError` for a missing extra)
+  propagates unchanged.
 - **R10** `content_sha256` is the SHA-256 hex digest (UTF-8) of the markdown if it is not `None`,
   else of the HTML (empty string if neither).
-- **R11** `fetch_sync(url, request)` runs `fetch` to completion with `asyncio.run` and returns the
-  same result. It cannot be called from inside a running event loop.
-- **R12** `Scraper()` with no `backends` uses `Crawl4AIFetcher` (given `config.user_agent`) as
-  `"crawl4ai"` and `BrightDataFetcher` as `"brightdata"`. A `backends` dict replaces both.
-- **R13** `ScraperConfig()` defaults to `backend="crawl4ai"`, `fallbacks=["brightdata"]`,
-  `min_chars=1500` and no sites. `ScraperConfig.from_yaml` raises `NotImplementedError`.
+- **R11** `web_scraper` is sync. Called from inside a running event loop (an async LangGraph
+  node), it runs the fetch on a fresh loop in a worker thread.
+- **R12** `backends` and `formats` must be non-empty and use known names; otherwise the input
+  raises `ValidationError`.
+- **R13** `WebScraperInput` defaults to `backends=["crawl4ai", "brightdata"]`,
+  `formats=["markdown", "html"]`, `min_chars=1500`, `timeout_s=60` and no actions.
 
 ### Validation (`validate`)
 
@@ -175,23 +121,24 @@ def validate(request: FetchRequest, result: FetchResult) -> list[str]: ...  # in
   `css:<required_selector>` before capturing HTML.
 - **R22** Crawl4AI takes one `wait_for`. The first is used; extra `wait_for` actions are dropped and
   a warning says so.
-- **R23** `click_until_gone` without a selector or text, and `wait_for` without a selector or JS
-  condition, raise `ValueError`.
-- **R24** The Crawl4AI result carries only the requested formats. `final_url` is the redirected URL
-  when there is one, else the requested URL. `backend` is `"crawl4ai"` and cost is 0.
+- **R23** `PageAction(kind="click_until_gone")` without a selector or text, and
+  `PageAction(kind="wait_for")` without a selector or JS condition, raise `ValidationError`.
+- **R24** The Crawl4AI page carries only the requested formats. `final_url` is the redirected URL
+  when there is one, else the requested URL. `backend` is `"crawl4ai"`, cost is 0, and each fetch
+  counts as one `crawl4ai` service call.
 - **R25** If `crawl4ai` is not installed, `fetch` raises `ImportError` that points to the
   `scraper` extra. It is a setup error and is not escalated.
 - **R26** An unsuccessful crawl, or any exception from the browser (timeout, launch failure,
   unreachable host), raises `BackendError`.
-- **R27** `render=False` turns JavaScript off; `user_agent` and `headless` from the fetcher are
-  passed to the browser; the page cache is bypassed.
+- **R27** `render=False` turns JavaScript off; `user_agent` is passed to the browser, which is
+  headless; the page cache is bypassed. Each fetch opens and closes its own browser.
 
 ### Bright Data backend (`BrightDataFetcher`)
 
 - **R28** Each request is `POST https://api.brightdata.com/request` with `Authorization: Bearer
   <key>` and a JSON body of `zone`, `url`, `format: "raw"`, plus `data_format: "markdown"` for the
   Markdown call and `country` when set. Markdown and HTML are separate calls, so asking for both
-  makes two. Cost is `$0.0015` per call.
+  makes two. Each request sent counts as one `brightdata` service call and `$0.0015`.
 - **R29** Markdown is requested only when `markdown` is in `formats`. HTML is requested when `html`
   is in `formats` or when markdown is not requested, so `("markdown",)` makes one call and
   `("html",)` or `("screenshot",)` makes one HTML call.
@@ -203,28 +150,25 @@ def validate(request: FetchRequest, result: FetchResult) -> list[str]: ...  # in
   non-200 HTTP response (bad key, unknown zone) raises `BackendError` with the status. A target
   4xx/5xx is not an error here: it comes back as a result and R15 decides whether to escalate.
 - **R33** Timeouts and connection errors (`httpx.HTTPError`) raise `BackendError`.
-- **R34** Credentials come from the constructor, else `BRIGHTDATA_API_KEY` and `BRIGHTDATA_ZONE`.
-  If either is missing, `fetch` raises `BackendUnavailable` naming both variables.
-- **R35** If `httpx` is not installed, importing the package still works and `fetch` raises
-  `ImportError` that points to the `scraper` extra.
+- **R34** Credentials come from `BRIGHTDATA_API_KEY` and `BRIGHTDATA_ZONE`. If either is
+  missing, the backend raises `BackendUnavailable` naming both variables, so it is recorded as a
+  failure (R4).
+- **R35** If `httpx` is not installed, importing the package still works and the backend raises
+  `ImportError` that points to the `scraper` extra (R9).
 
 ### Package
 
-- **R36** The package exports `Scraper`, `ScraperConfig`, `SiteConfig`, `Action`, `FetchRequest`,
-  `FetchResult`, `Fetcher`, `Crawl4AIFetcher`, `BrightDataFetcher` and the errors in section 5.
+- **R36** The package exports `web_scraper`, `WebScraperInput`, `WebScraperOutput` and
+  `PageAction`.
 
 ## 5. Errors
 
 | Raised | When |
 | --- | --- |
-| `ScraperError` | Base class for the errors below |
-| `BackendError` | A backend failed to fetch (R26, R32, R33). Escalated (R5) |
-| `BackendUnavailable` (a `BackendError`) | Bright Data credentials missing (R34). Escalated (R5) |
-| `AllBackendsFailed` | Every backend in the chain failed or returned an invalid page (R8) |
-| `ValidationFailed` | Defined for callers, not raised by the scraper: problems are escalated or end in `AllBackendsFailed` |
-| `ValueError` | Unknown backend in the chain (R3); malformed actions (R23) |
+| `ValidationError` | Bad input: unknown backend or format, empty lists, malformed actions (R12, R23) |
 | `ImportError` | `crawl4ai` or `httpx` missing (R25, R35). Not escalated |
-| `NotImplementedError` | A placeholder backend, or `ScraperConfig.from_yaml` (R9, R13). Not escalated |
+
+A failed fetch is not an error: it is recorded in `failures` (R4 to R8).
 
 ## 6. Config and dependencies
 
@@ -240,6 +184,6 @@ def validate(request: FetchRequest, result: FetchResult) -> list[str]: ...  # in
 
 ## 7. Out of scope
 
-Saving snapshots (use the `storage` component), extracting records from pages, per-domain rate
-limiting, `robots.txt` checks, retries with backoff, YAML config loading, and extra backends such
-as Zyte or Firecrawl. `rate_limit_s` exists in the config but is not enforced yet.
+Saving snapshots (use the `storage` client), extracting records from pages, per-domain rate
+limiting, `robots.txt` checks, retries with backoff, per-site config (callers pass per-site
+settings in the input), and extra backends such as Zyte or Firecrawl.

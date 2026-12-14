@@ -1,0 +1,30 @@
+---
+requires_integration_tests: {{requires_integration_tests}}  # talks to an API, website or database
+requires_evals: {{requires_evals}}  # an AI model produces the output
+---
+
+# {{project}}
+
+## Description
+
+{{description}}
+
+## Interface
+
+<!-- interface:start (generated: standards/conformance-tests/workflow_interface.py) -->
+
+Generated from `Context`, `graph` and `TABLES`. Run `uv run python standards/conformance-tests/workflow_interface.py`.
+
+<!-- interface:end -->
+
+## Run
+
+```bash
+uv run python -m {{package}}.{{workflow}}   # from the workspace root
+```
+
+Needs: TODO (credentials, `uv run crawl4ai-setup` for the browser, or "nothing else").
+
+## Known limits
+
+- TODO (gaps and failure modes a reader of the output should know, or "None known yet.")

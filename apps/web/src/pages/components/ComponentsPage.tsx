@@ -1,88 +1,78 @@
-// Components tab: the components in the rail; the chosen one's heading, then its Info or Evals,
-// chosen from the strip. The view is in the URL (?view=evals), so links to either can be shared.
+// Components tab: /components is a grid of cards, one per component; /components/<name> is that
+// component's page, with Docs and Evals tabs. The tab is in the URL (?tab=evals), so links to
+// either can be shared.
 
 import { useParams, useSearchParams } from "react-router"
 
-import { useComponent, useComponentEvals, useComponents } from "@/api/components"
+import { useComponent, useComponents } from "@/api/components"
 import {
   Breadcrumbs,
   Callout,
+  Card,
+  CardGrid,
   ErrorText,
   FactLine,
   PageHead,
   Quiet,
-  RailLayout,
-  RailList,
-  Strip,
+  Tabs,
   Tag,
 } from "@/components/ui"
 
 import { ComponentEvalsView } from "./ComponentEvalsView"
-import { ComponentInfo } from "./ComponentInfo"
+import { ComponentDocs, inlineCode, readmeDescription } from "./ComponentDocs"
 
-type View = "info" | "evals"
-
-const viewSearch = (view: View) => (view === "evals" ? "?view=evals" : "")
+type Tab = "docs" | "evals"
 
 export default function ComponentsPage() {
   const { componentName } = useParams()
   const [searchParams] = useSearchParams()
-  const view: View = searchParams.get("view") === "evals" ? "evals" : "info"
-  const components = useComponents()
-  const selected = componentName ?? components.data?.[0]?.name
-
-  const railFoot = (
-    <Callout title="Adding a component">
-      Use the <code className="font-mono text-[13px]">new-component</code> skill: it writes the spec, tests, code and
-      README.
-    </Callout>
-  )
-
-  const rail = (
-    <>
-      <RailList
-        label="Components"
-        items={components.data?.map((c) => ({
-          key: c.name,
-          to: { pathname: `/components/${c.name}`, search: viewSearch(view) },
-          name: <span className="font-mono text-[14px]">{c.name}</span>,
-          current: c.name === selected,
-          title: c.summary,
-        }))}
-      >
-        {components.isPending && <Quiet>Loading components…</Quiet>}
-        {components.error && <ErrorText>{components.error.message}</ErrorText>}
-      </RailList>
-    </>
-  )
-
-  return <RailLayout rail={rail} railFoot={railFoot}>{selected && <ComponentView name={selected} view={view} />}</RailLayout>
+  const tab: Tab = searchParams.get("tab") === "evals" ? "evals" : "docs"
+  return componentName ? <ComponentView name={componentName} tab={tab} /> : <ComponentIndex />
 }
 
-function ComponentView({ name, view }: { name: string; view: View }) {
-  const component = useComponent(name)
-  const evals = useComponentEvals(name)
-  const exports = component.data?.signatures.length
+function ComponentIndex() {
+  const components = useComponents()
+  const count = components.data?.length
+  return (
+    <>
+      <PageHead title="Components" count={count !== undefined && `${count} component${count === 1 ? "" : "s"}`} />
+      <p className="mt-4 max-w-[65ch] text-sm/6 text-quiet">
+        Reusable pieces under <code className="font-mono text-[0.9em]">workflow_lab.components</code>. Open one for
+        its signatures, README, SPEC and evals.
+      </p>
+      {components.isPending && <Quiet>Loading components…</Quiet>}
+      {components.error && <ErrorText>{components.error.message}</ErrorText>}
+      {components.data && (
+        <CardGrid label="Components">
+          {components.data.map((c) => (
+            <Card
+              key={c.name}
+              to={`/components/${c.name}`}
+              name={<span className="font-mono text-[18px] font-semibold tracking-normal">{c.name}</span>}
+              description={inlineCode(c.summary)}
+              foot={c.extra ? <>extra <Tag>{c.extra}</Tag></> : "no extra"}
+            />
+          ))}
+        </CardGrid>
+      )}
+      <div className="mt-10 max-w-md">
+        <Callout title="Adding a component">
+          Use the <code className="font-mono text-[13px]">new-component</code> skill: it writes the spec, tests, code
+          and README.
+        </Callout>
+      </div>
+    </>
+  )
+}
 
-  const evalsDetail = evals.data
-    ? evals.data.status === "not_built"
-      ? "not built yet"
-      : `${evals.data.results.filter((r) => r.passed).length} passing`
-    : "…"
+function ComponentView({ name, tab }: { name: string; tab: Tab }) {
+  const component = useComponent(name)
+  const description = component.data && (readmeDescription(component.data.readme) || component.data.summary)
 
   return (
     <>
       <Breadcrumbs trail={[{ label: "Components", to: "/components" }, { label: name }]} />
-      <PageHead
-        title={name}
-        count={
-          exports !== undefined && (
-            <>
-              <span className="font-semibold">{exports}</span> public name{exports === 1 ? "" : "s"}
-            </>
-          )
-        }
-      />
+      <PageHead title={name} />
       {component.error && <ErrorText>{component.error.message}</ErrorText>}
       {component.data && (
         <>
@@ -98,38 +88,23 @@ function ComponentView({ name, view }: { name: string; view: View }) {
               ),
             ]}
           />
-          <p className="mt-4 max-w-[52ch] text-lg/7">{component.data.summary}</p>
+          <p className="mt-4 max-w-[65ch] text-sm/6 text-quiet">{inlineCode(description ?? "")}</p>
         </>
       )}
-      <div className="mt-10">
-        <Strip
-          label="View"
-          cells={[
-            {
-              key: "info",
-              label: "Info",
-              value: exports ?? "…",
-              detail: "signatures, README, SPEC",
-              chosen: view === "info",
-              to: { pathname: `/components/${name}`, search: viewSearch("info") },
-            },
-            {
-              key: "evals",
-              label: "Evals",
-              value: evals.data?.status === "ok" ? evals.data.results.length : "–",
-              detail: evalsDetail,
-              chosen: view === "evals",
-              to: { pathname: `/components/${name}`, search: viewSearch("evals") },
-            },
-          ]}
-        />
-      </div>
-      {view === "evals" ? (
+      <Tabs
+        className="mt-8"
+        label="Component"
+        tabs={[
+          { key: "docs", label: "Docs", to: `/components/${name}`, current: tab === "docs" },
+          { key: "evals", label: "Evals", to: `/components/${name}?tab=evals`, current: tab === "evals" },
+        ]}
+      />
+      {tab === "evals" ? (
         <ComponentEvalsView name={name} />
       ) : component.isPending ? (
         <Quiet>Loading…</Quiet>
       ) : (
-        component.data && <ComponentInfo component={component.data} />
+        component.data && <ComponentDocs component={component.data} />
       )}
     </>
   )

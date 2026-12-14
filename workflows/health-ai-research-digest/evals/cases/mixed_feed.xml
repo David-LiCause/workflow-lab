@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>arXiv Query</title>
+  <entry>
+    <id>http://arxiv.org/abs/2612.10001v1</id>
+    <published>2026-12-01T18:00:00Z</published>
+    <title>A Vision Transformer for Chest X-ray Triage</title>
+    <summary>We train a vision transformer on MIMIC-CXR to triage chest radiographs by urgency. On a
+      held-out set of 20,000 studies it reaches an AUROC of 0.94 for critical findings.</summary>
+    <author><name>Ada Lovelace</name></author>
+    <category term="cs.CV"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.10002v1</id>
+    <published>2026-12-01T12:00:00Z</published>
+    <title>Patient Optimizers: Slow Learning-Rate Decay for Large Language Models</title>
+    <summary>We study optimizers that wait patiently before decaying the learning rate. On language
+      modeling benchmarks the schedule improves perplexity by 3%. No health data is used.</summary>
+    <author><name>Grace Hopper</name></author>
+    <category term="cs.LG"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.10003v1</id>
+    <published>2026-11-30T09:00:00Z</published>
+    <title>Summarizing Discharge Notes with Large Language Models</title>
+    <summary>We fine-tune an LLM to summarize hospital discharge notes for primary care physicians.
+      Clinicians rated 82% of summaries as complete on 500 notes from MIMIC-IV.</summary>
+    <author><name>Katherine Johnson</name></author>
+    <category term="cs.CL"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.10004v1</id>
+    <published>2026-11-29T09:00:00Z</published>
+    <title>Predicting Sepsis from ICU Vital Signs with Gradient Boosting</title>
+    <summary>Using hourly vital signs and lab values from the eICU database, a gradient boosting model
+      predicts sepsis onset six hours ahead with an AUROC of 0.88.</summary>
+    <author><name>Mary Jackson</name></author>
+    <category term="cs.LG"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.10005v1</id>
+    <published>2026-11-28T09:00:00Z</published>
+    <title>Measuring the Health of Distributed Training Clusters</title>
+    <summary>We propose metrics for the health of GPU clusters during distributed training, and show
+      they predict node failures a day early.</summary>
+    <author><name>Dorothy Vaughan</name></author>
+    <category term="cs.DC"/>
+  </entry>
+</feed>

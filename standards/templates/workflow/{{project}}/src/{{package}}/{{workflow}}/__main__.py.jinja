@@ -1,0 +1,19 @@
+"""Run {{workflow}}: ``uv run python -m {{package}}.{{workflow}}`` (from the workspace root)."""
+
+from dotenv import find_dotenv, load_dotenv
+
+from ..context import Context
+from .graph import graph
+
+load_dotenv(find_dotenv(usecwd=True))
+
+state = graph.invoke({}, context=Context())
+metrics = state.get("metrics", [])
+print(f"Rows: {state.get('inserted', 0)} new, {state.get('updated', 0)} updated")
+print(
+    f"Cost: ${sum(m.cost_usd for m in metrics):.4f}, "
+    f"{sum(m.llm_calls for m in metrics)} LLM calls, "
+    f"{sum(m.input_tokens + m.output_tokens for m in metrics)} tokens"
+)
+for error in state.get("errors", []):
+    print(f"Error: {error}")

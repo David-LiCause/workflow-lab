@@ -14,13 +14,13 @@ REVIEW_QUEUE_TABLE = "review_queue"
 class Paper(BaseModel):
     """One arXiv paper, as the API returns it."""
 
-    arxiv_id: str  # without version, e.g. "2611.01234"
-    title: str
-    authors: list[str] = Field(default_factory=list)
-    published: date
-    categories: list[str] = Field(default_factory=list)
-    abstract: str
-    url: str
+    arxiv_id: str = Field(description='arXiv ID without version, e.g. "2611.01234".')
+    title: str = Field(description="Paper title.")
+    authors: list[str] = Field(default_factory=list, description="Author names, in order.")
+    published: date = Field(description="Date of the first version.")
+    categories: list[str] = Field(default_factory=list, description="arXiv categories.")
+    abstract: str = Field(description="The abstract, as submitted.")
+    url: str = Field(description="The paper's arXiv page.")
 
 
 class PaperFindings(BaseModel):
@@ -55,16 +55,16 @@ class PaperFindings(BaseModel):
 class PaperRow(Paper, PaperFindings):
     """A row of the ``papers`` table. Key: ``arxiv_id``."""
 
-    extraction_confidence: float  # 0-1, from the LLM
-    extraction_notes: str = ""
-    first_seen: date | None = None  # run date of the first run that found it
+    extraction_confidence: float = Field(description="LLM confidence in the findings, 0-1.")
+    extraction_notes: str = Field("", description="The LLM's notes on the extraction.")
+    first_seen: date | None = Field(None, description="Run date of the first run that found it.")
 
 
 class ReviewItem(BaseModel):
     """A paper whose findings were not accepted, with the reason. Key: ``arxiv_id``."""
 
-    arxiv_id: str
-    kind: str  # validation_error, low_confidence, no_findings
-    reason: str
-    raw: dict[str, Any] | str
-    extraction_confidence: float | None = None
+    arxiv_id: str = Field(description="The paper's arXiv ID.")
+    kind: str = Field(description="validation_error, low_confidence or no_findings.")
+    reason: str = Field(description="Why the findings were not accepted.")
+    raw: dict[str, Any] | str = Field(description="The row as the LLM returned it, or the title.")
+    extraction_confidence: float | None = Field(None, description="LLM confidence, 0-1.")

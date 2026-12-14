@@ -1,0 +1,67 @@
+---
+requires_integration_tests: {{requires_integration_tests}}  # talks to an API, website or database
+requires_evals: {{requires_evals}}  # an AI model produces the output
+---
+
+# {{name}}
+
+## Description
+
+{{description}}
+
+## Use cases
+
+- TODO
+
+## Interface
+
+<!-- interface:start (generated: standards/conformance-tests/component_interface.py) -->
+
+Generated from `{{name}}()` and its models. Run `uv run python standards/conformance-tests/component_interface.py`.
+
+<!-- interface:end -->
+
+## Dependencies
+
+- **Install:** `uv sync --extra TODO` (or "no extra needed")
+- **Packages:** TODO (third-party packages the extra installs)
+- **Components:** TODO (other workflow-lab components it uses, or "none")
+- **Env vars and services:** TODO (credentials, outside services, or "none")
+
+## Example
+
+```python
+from workflow_lab.components.{{name}} import {{Name}}Input, {{name}}
+
+result = {{name}}({{Name}}Input(TODO_text="TODO"))
+result.output  # {{Name}}Output
+result.metrics  # Metrics: cost_usd, duration_s, ...
+```
+
+## Using it in LangGraph
+
+A thin node: read from state, call the component, return a state update.
+
+```python
+from typing import TypedDict
+
+from langgraph.graph import StateGraph
+
+from workflow_lab.components.{{name}} import {{Name}}Input, {{Name}}Output, {{name}}
+from workflow_lab.metrics import Metrics
+
+
+class State(TypedDict, total=False):
+    TODO_input: {{Name}}Input
+    TODO_output: {{Name}}Output
+    TODO_metrics: Metrics
+
+
+def TODO_node(state: State) -> dict:
+    result = {{name}}(state["TODO_input"])
+    return {"TODO_output": result.output, "TODO_metrics": result.metrics}
+
+
+graph = StateGraph(State)
+graph.add_node("TODO_node", TODO_node)
+```

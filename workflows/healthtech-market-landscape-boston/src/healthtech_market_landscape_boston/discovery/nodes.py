@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-import re
-import textwrap
 import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from langgraph.runtime import Runtime
 
-from workflow_lab.components.text_to_structured_data import extract as extract_rows
-from workflow_lab.components.web_scraper import AllBackendsFailed, FetchRequest
+from workflow_lab.components.text_to_structured_data import (
+    TextToStructuredDataInput,
+    text_to_structured_data,
+)
+from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
+from workflow_lab.metrics import Metrics
 
-from ..context import Context, get_context
+from ..context import USER_AGENT, Context, get_context
 from ..models import (
     COMPANIES_TABLE,
     REVIEW_QUEUE_TABLE,
@@ -26,6 +27,8 @@ from ..models import (
     PortfolioCompanyRow,
     ReviewItem,
 )
+from .cleaning import clean_portfolio_markdown, split_long_lines
+from .keys import normalize_domain, normalize_name, slug
 from .sources import SOURCES, ReportSource
 from .state import DiscoveryState, VCTask
 from .vc_firms import VCFirm
@@ -34,6 +37,7 @@ CACHE_DIR = "cache/extract"  # under the storage root
 VC_SNAPSHOT_DIR = "snapshots/vc"  # under the storage root
 VC_ARCHETYPE = "unclassified"
 VC_FETCH_TIMEOUT_S = 240  # long lists with clicking or scrolling take a minute or more
+VC_MIN_CHARS = 500  # some portfolio pages are short lists
 # scrape_vc tasks run in parallel and each fetch starts a browser: cap how many run at once.
 _browsers = threading.BoundedSemaphore(4)
 
@@ -49,13 +53,16 @@ def make_extract_node(source: ReportSource) -> Node:
         if path is None:
             return {"errors": [f"{source.name}: no report matches {source.report_pattern}"]}
 
-        result = extract_rows(
-            context.storage.read_text(path),
-            source.row_model,
-            context.llm,
-            source.instructions,
-            cache_dir=_local_cache_dir(context.storage_root),
+        extraction = text_to_structured_data(
+            TextToStructuredDataInput(
+                text=context.storage.read_text(path),
+                instructions=source.instructions,
+                cache_dir=_local_cache_dir(context.storage_root),
+            ),
+            row_model=source.row_model,
+            llm=context.llm,
         )
+        result = extraction.output
         rows: list[Extracted] = []
         review: list[ReviewItem] = []
 
@@ -79,7 +86,7 @@ def make_extract_node(source: ReportSource) -> Node:
             row, confidence = extracted.row, extracted.extraction_confidence
             domain = normalize_domain(row.website)
             if source.units_of_parent:
-                key = f"{_slug(row.parent_company)}/{_slug(row.name)}"
+                key = f"{slug(row.parent_company)}/{slug(row.name)}"
             else:
                 key = domain or f"name:{normalize_name(row.name)}"
             if key in seen:
@@ -102,6 +109,7 @@ def make_extract_node(source: ReportSource) -> Node:
             "report_paths": {source.name: path},
             "extracted": {source.name: rows},
             "review_queue": review,
+            "metrics": [extraction.metrics],
         }
 
     extract.__name__ = source.node
@@ -135,11 +143,11 @@ def make_scrape_vc_node(
 
 def _scrape_firm(firm: VCFirm, context: Context) -> dict[str, Any]:
     """One ``scrape_vc`` task: see ``make_scrape_vc_node``."""
-    instructions = vc_instructions(firm)
     firm_domains = {normalize_domain(url) for url in firm.urls}
     snapshots: list[str] = []
     rows: list[ExtractedVC] = []
     review: list[ReviewItem] = []
+    metrics: list[Metrics] = []
     seen: set[str] = set()
     found = 0  # companies on the pages, before the health filter
 
@@ -148,33 +156,41 @@ def _scrape_firm(firm: VCFirm, context: Context) -> dict[str, Any]:
         if context.storage.exists(path):
             text = context.storage.read_text(path)
         else:
-            request = FetchRequest(
+            request = WebScraperInput(
                 url=url,
-                formats=("markdown",),
-                actions=firm.scraper_actions,
+                formats=["markdown"],
+                actions=firm.actions,
                 timeout_s=VC_FETCH_TIMEOUT_S,
+                min_chars=VC_MIN_CHARS,
+                user_agent=USER_AGENT,
+                backends=context.scraper_backends,
             )
-            try:
-                with _browsers:
-                    fetched = context.scraper.fetch_sync(url, request)
-            except AllBackendsFailed as exc:
+            with _browsers:
+                fetched = web_scraper(request)
+            metrics.append(fetched.metrics)
+            if not fetched.output.ok:
                 return {
                     "vc_snapshots": {firm.source_id: snapshots},
                     "review_queue": review,
-                    "errors": [f"{firm.source_id}: {exc}"],
+                    "metrics": metrics,
+                    "errors": [f"{firm.source_id}: {url}: {'; '.join(fetched.output.failures)}"],
                 }
-            text = clean_portfolio_markdown(fetched.markdown or "")
+            text = clean_portfolio_markdown(fetched.output.markdown or "")
             context.storage.write_text(path, text)
         snapshots.append(path)
 
-        result = extract_rows(
-            split_long_lines(text, firm.chunk_chars),
-            PortfolioCompanyRow,
-            context.llm,
-            instructions,
-            max_chunk_chars=firm.chunk_chars,
-            cache_dir=_local_cache_dir(context.storage_root),
+        extraction = text_to_structured_data(
+            TextToStructuredDataInput(
+                text=split_long_lines(text, firm.chunk_chars),
+                instructions=firm.instructions,
+                max_chunk_chars=firm.chunk_chars,
+                cache_dir=_local_cache_dir(context.storage_root),
+            ),
+            row_model=PortfolioCompanyRow,
+            llm=context.llm,
         )
+        metrics.append(extraction.metrics)
+        result = extraction.output
         review.extend(
             ReviewItem(
                 source_file=path,
@@ -211,26 +227,14 @@ def _scrape_firm(firm: VCFirm, context: Context) -> dict[str, Any]:
                 )
             )
 
-    update: dict[str, Any] = {"vc_snapshots": {firm.source_id: snapshots}, "review_queue": review}
+    update: dict[str, Any] = {
+        "vc_snapshots": {firm.source_id: snapshots},
+        "review_queue": review,
+        "metrics": metrics,
+    }
     if not found:
         return {**update, "errors": [f"{firm.source_id}: no companies found"]}
     return {**update, "vc_extracted": {firm.source_id: rows}}
-
-
-def vc_instructions(firm: VCFirm) -> str:
-    hosts = ", ".join(sorted({urlparse(url).hostname or "" for url in firm.urls}))
-    return f"""\
-The text is all or part of a portfolio page of {firm.firm_name}, an investor (a venture firm, \
-accelerator or corporate venture arm). Return one row per portfolio company listed, in order. If \
-this part of the page lists no companies, return no rows.
-- Skip everything that is not a portfolio company: navigation, team members, news and blog \
-posts, funds, events, and {firm.firm_name} itself.
-- Copy names, descriptions, tags and status as written; do not research or guess.
-- website is the company's own site. Leave it empty when the only link goes to {hosts} (the \
-investor's own profile page), to LinkedIn or to other social media.
-- Some names appear only as logo image text, such as "Acme-Logo" or "Acme logo": use the company \
-name ("Acme").
-- Decide is_health from the name, description and tags."""
 
 
 def merge(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
@@ -333,53 +337,6 @@ def export(state: DiscoveryState, runtime: Runtime[Context]) -> dict[str, Any]:
         "updated": result.updated,
         "missing": sum(c.status == "missing" for c in [*rows, *missing]),
     }
-
-
-def clean_portfolio_markdown(markdown: str) -> str:
-    """Replace images with their alt text (often the only place a logo-only page names a
-    company), and squeeze blank lines, to cut what the LLM reads."""
-    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
-    text = re.sub(r"[ \t]+\n", "\n", text)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
-
-
-def split_long_lines(text: str, max_chars: int) -> str:
-    """Break lines longer than ``max_chars``: between adjacent Markdown links first, then at
-    spaces. Extraction splits text into chunks only between lines, so one huge line (a whole
-    list rendered on one line) would otherwise go to the LLM as a single chunk."""
-    lines: list[str] = []
-    for line in text.split("\n"):
-        if len(line) <= max_chars:
-            lines.append(line)
-            continue
-        for piece in re.sub(r"\)\s*\[", ")\n[", line).split("\n"):
-            lines.extend(
-                textwrap.wrap(piece, max_chars, break_long_words=False, break_on_hyphens=False)
-            )
-    return "\n".join(lines)
-
-
-def normalize_domain(url: str) -> str:
-    """``"https://www.Example.com/about"`` -> ``"example.com"``; ``""`` if there is no host."""
-    url = url.strip().lower()
-    if not url:
-        return ""
-    if "://" not in url:
-        url = "https://" + url
-    return (urlparse(url).hostname or "").removeprefix("www.")
-
-
-_SUFFIXES = re.compile(r"\b(inc|incorporated|llc|ltd|corp|corporation|co|plc|holdings)\b")
-
-
-def normalize_name(name: str) -> str:
-    """Lowercase, drop punctuation and suffixes: ``"Acme Health, Inc."`` -> ``"acme health"``."""
-    words = re.sub(r"[^\w\s]", " ", name.lower())
-    return " ".join(_SUFFIXES.sub(" ", words).split())
-
-
-def _slug(name: str) -> str:
-    return normalize_name(name).replace(" ", "-")
 
 
 def _union(left: list[str], right: list[str]) -> list[str]:

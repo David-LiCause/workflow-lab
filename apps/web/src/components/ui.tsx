@@ -5,75 +5,64 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react"
 import { Link, type To } from "react-router"
 
-import { cx } from "@/lib/utils"
+import { cx, focusRing } from "@/lib/utils"
 
 /** Small caps label in the mono face. */
 export function Label({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cx("font-mono text-label tracking-[0.08em] text-quiet uppercase", className)}>{children}</span>
+    <span className={cx("text-label font-medium text-quiet", className)}>{children}</span>
   )
 }
 
-/**
- * Rail + main: the rail sits left on wide screens. On narrow ones its list comes first and its
- * call-out (`railFoot`) moves below the content, so the record's heading stays near the top.
- */
-export function RailLayout({ rail, railFoot, children }: { rail: ReactNode; railFoot?: ReactNode; children: ReactNode }) {
+/** A grid of cards, one per record: the index of a tab. */
+export function CardGrid({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-rail-gap">
-      <aside className="flex shrink-0 flex-col gap-9 lg:w-rail">
-        {rail}
-        {railFoot && <div className="max-lg:hidden">{railFoot}</div>}
-      </aside>
-      <div className="min-w-0 flex-1">{children}</div>
-      {railFoot && <div className="lg:hidden">{railFoot}</div>}
-    </div>
+    <ul aria-label={label} className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {children}
+    </ul>
   )
 }
 
-/** A labelled list of records in the rail; the chosen one sits on the accent. */
-export function RailList({
-  label,
-  items,
-  children,
+/** One record as a card: its name, a short description, and facts at the foot. The whole card links. */
+export function Card({
+  to,
+  name,
+  description,
+  foot,
 }: {
-  label: string
-  items?: { key: string; to: To; name: ReactNode; meta?: ReactNode; current: boolean; title?: string }[]
-  children?: ReactNode
+  to: To
+  name: ReactNode
+  description: ReactNode
+  foot?: ReactNode
 }) {
   return (
-    <nav aria-label={label} className="flex flex-col gap-2.5">
-      <Label>{label}</Label>
-      {children}
-      {items && (
-        <ul>
-          {items.map((item) => (
-            <li key={item.key} className="border-b border-rule">
-              <Link
-                to={item.to}
-                title={item.title}
-                aria-current={item.current ? "page" : undefined}
-                className={cx(
-                  "-mx-2 my-1 flex items-baseline justify-between gap-3 rounded-[6px] px-2 py-2 text-[15px]/5 no-underline",
-                  item.current ? "bg-accent font-semibold text-on-accent" : "text-ink hover:bg-surface",
-                )}
-              >
-                <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
-                {item.meta && <span className="shrink-0 font-mono text-label text-quiet">{item.meta}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </nav>
+    <li className="flex">
+      <Link
+        to={to}
+        className={cx(
+          "group flex w-full flex-col gap-2 rounded-box border border-rule bg-ground p-6 text-ink no-underline shadow-xs transition hover:border-gray-300 hover:shadow-sm",
+          focusRing,
+        )}
+      >
+        <span className="text-name font-semibold [overflow-wrap:anywhere] group-hover:text-link">
+          {name}
+        </span>
+        <span className="line-clamp-4 text-sm/6 text-quiet">{description}</span>
+        {foot && (
+          <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 font-mono text-[13px] text-quiet">
+            {foot}
+          </span>
+        )}
+      </Link>
+    </li>
   )
 }
 
-/** A grey call-out at the foot of a rail. */
+/** A grey call-out: a note beside the main content. */
 export function Callout({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-box bg-surface p-4">
-      <p className="font-display text-base font-bold">{title}</p>
+    <div className="rounded-box border border-rule bg-surface p-4">
+      <p className="text-sm font-semibold">{title}</p>
       <div className="mt-1 text-sm text-quiet">{children}</div>
     </div>
   )
@@ -88,11 +77,11 @@ export function Breadcrumbs({ trail }: { trail: { label: string; to?: To }[] }) 
           <li key={i} className="flex items-center gap-2">
             {i > 0 && <span className="text-quiet" aria-hidden>/</span>}
             {crumb.to ? (
-              <Link to={crumb.to} className="text-link underline">
+              <Link to={crumb.to} className="text-quiet no-underline hover:text-ink">
                 {crumb.label}
               </Link>
             ) : (
-              <span aria-current="page">{crumb.label}</span>
+              <span aria-current="page" className="font-medium text-ink">{crumb.label}</span>
             )}
           </li>
         ))}
@@ -108,13 +97,13 @@ export function PageHead({ title, count, mono = false }: { title: string; count?
       <h1
         id="page-title"
         className={cx(
-          "text-[36px]/[40px] font-extrabold tracking-[-0.035em] text-balance [overflow-wrap:anywhere] sm:text-display",
-          mono ? "font-mono tracking-[-0.05em]" : "font-display",
+          "text-xl font-semibold text-balance [overflow-wrap:anywhere] sm:text-display",
+          mono && "font-mono",
         )}
       >
         {title}
       </h1>
-      {count && <p className="shrink-0 text-base sm:pb-1.5">{count}</p>}
+      {count && <p className="shrink-0 text-sm text-quiet sm:pb-1">{count}</p>}
     </div>
   )
 }
@@ -130,7 +119,7 @@ export function FactLine({ facts }: { facts: ReactNode[] }) {
   )
 }
 
-/** A section: its heading (and an aside at the right), then a 2px black rule unless `ruled` is off. */
+/** A section: its heading (and an aside at the right), then its content, under a hairline unless `ruled` is off. */
 export function Section({
   id,
   title,
@@ -145,19 +134,19 @@ export function Section({
   children: ReactNode
 }) {
   return (
-    <section id={id} aria-labelledby={id && `${id}-title`} className="mt-14 scroll-mt-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 pb-4">
-        <h2 id={id && `${id}-title`} className="font-display text-section font-extrabold">
+    <section id={id} aria-labelledby={id && `${id}-title`} className="mt-12 scroll-mt-6">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 pb-3">
+        <h2 id={id && `${id}-title`} className="text-section font-semibold">
           {title}
         </h2>
-        {aside && <div className="text-base">{aside}</div>}
+        {aside && <div className="text-sm">{aside}</div>}
       </div>
-      <div className={cx(ruled && "border-t-2 border-ink")}>{children}</div>
+      <div className={cx(ruled && "border-t border-rule")}>{children}</div>
     </section>
   )
 }
 
-/** One cell of a strip: a small caps label, a value, a detail line. */
+/** One card of a strip: a label, a value, a detail line. */
 export interface StripCell {
   key: string
   label: ReactNode
@@ -168,36 +157,28 @@ export interface StripCell {
   to?: To
 }
 
-/**
- * A row of cells under a 2px black rule (off with `ruled={false}` when a section's rule is
- * already above it). Cells with onClick or `to` are choices; the chosen one is on the accent.
- */
-export function Strip({ cells, label, ruled = true }: { cells: StripCell[]; label?: string; ruled?: boolean }) {
+/** A row of small cards (KPIs, or choices). Cards with onClick or `to` are choices; the chosen one is outlined in indigo. */
+export function Strip({ cells, label, ruled: _ruled }: { cells: StripCell[]; label?: string; ruled?: boolean }) {
   const interactive = cells.some((c) => c.onClick || c.to)
   return (
     <div
       role={interactive ? "group" : undefined}
       aria-label={label}
-      className={cx(
-        "grid grid-cols-2 border-b border-b-rule sm:flex sm:overflow-x-auto",
-        ruled && "border-t-2 border-t-ink",
-      )}
+      className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:gap-4"
     >
-      {cells.map((cell, i) => {
+      {cells.map((cell) => {
         const body = (
           <>
-            <Label className={cx(cell.chosen && "text-on-accent")}>{cell.label}</Label>
-            <span className="font-display text-[26px]/8 font-extrabold tabular-nums">{cell.value}</span>
-            {cell.detail && <span className={cx("text-label", !cell.chosen && "text-quiet")}>{cell.detail}</span>}
+            <span className="text-sm font-semibold text-ink">{cell.label}</span>
+            <span className="mt-1 text-2xl font-semibold tabular-nums text-ink">{cell.value}</span>
+            {cell.detail && <span className="text-xs text-quiet">{cell.detail}</span>}
           </>
         )
         const className = cx(
-          "flex min-w-0 grow basis-0 flex-col gap-0.5 px-3.5 py-3 text-left [overflow-wrap:anywhere] sm:min-w-32",
-          // Phones: two columns, so odd cells start a row; wider: one row of cells.
-          i % 2 === 1 && "border-l border-rule",
-          i > 1 && "border-t border-rule sm:border-t-0",
-          i > 0 && "sm:border-l sm:border-rule",
-          cell.chosen ? "bg-accent text-on-accent" : (cell.onClick || cell.to) && "cursor-pointer hover:bg-surface",
+          "flex min-w-0 flex-col gap-0.5 rounded-box border bg-ground p-4 text-left shadow-xs [overflow-wrap:anywhere]",
+          cell.chosen ? "border-link ring-1 ring-link" : "border-rule",
+          !cell.chosen && (cell.onClick || cell.to) && "cursor-pointer transition hover:border-gray-300 hover:shadow-sm",
+          focusRing,
         )
         if (cell.to)
           return (
@@ -221,12 +202,45 @@ export function Strip({ cells, label, ruled = true }: { cells: StripCell[]; labe
   )
 }
 
-/** A small tag on the accent, in the mono face: a component's extra, a flag. */
+/** Underlined tabs: each is a link, the current one in indigo. */
+export function Tabs({
+  label,
+  tabs,
+  className,
+}: {
+  label: string
+  tabs: { key: string; label: ReactNode; to: To; current: boolean }[]
+  className?: string
+}) {
+  return (
+    <nav aria-label={label} className={cx("border-b border-rule", className)}>
+      <ul className="-mb-px flex gap-6">
+        {tabs.map((t) => (
+          <li key={t.key}>
+            <Link
+              to={t.to}
+              aria-current={t.current ? "page" : undefined}
+              className={cx(
+                "inline-flex border-b-2 px-1 pb-2.5 text-sm font-medium no-underline transition-colors",
+                t.current ? "border-link text-link" : "border-transparent text-quiet hover:border-gray-300 hover:text-ink",
+                focusRing,
+              )}
+            >
+              {t.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** A small indigo badge: a component's extra, a flag. */
 export function Tag({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-[2px] bg-accent px-1.5 py-px font-mono text-label font-medium whitespace-nowrap text-on-accent",
+        "inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap bg-accent text-on-accent ring-1 ring-indigo-500/30",
         className,
       )}
     >
@@ -241,7 +255,7 @@ export function TextButton({ className, ...props }: ComponentPropsWithoutRef<"bu
     <button
       type="button"
       className={cx(
-        "cursor-pointer font-medium text-link underline underline-offset-3 hover:no-underline disabled:cursor-default disabled:text-quiet disabled:no-underline",
+        "cursor-pointer text-sm font-medium text-link hover:underline disabled:cursor-default disabled:text-quiet disabled:no-underline",
         className,
       )}
       {...props}
@@ -252,8 +266,8 @@ export function TextButton({ className, ...props }: ComponentPropsWithoutRef<"bu
 /** A grey notice for an unbuilt or empty view. */
 export function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mt-5 rounded-box bg-surface px-5 py-4">
-      <p className="font-display text-name font-extrabold">{title}</p>
+    <div className="mt-5 rounded-box border border-rule bg-surface px-5 py-4">
+      <p className="text-name font-semibold">{title}</p>
       <p className="mt-1 max-w-[60ch] text-detail text-quiet">{children}</p>
     </div>
   )

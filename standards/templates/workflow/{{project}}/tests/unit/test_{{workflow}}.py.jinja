@@ -1,0 +1,45 @@
+"""Unit tests for {{workflow}}: the real graph with fakes.
+
+No network, API keys or real LLM calls: MockLLM, a tmp_path storage root and a SQLite file.
+Integration tests, if any, are in ../integration/.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from {{package}} import context as context_module
+from {{package}}.context import Context
+from {{package}}.{{workflow}}.graph import graph
+from {{package}}.models import TODO_TABLE, TODO_Row
+from workflow_lab.clients.llm.tests.mock_llm import MockLLM
+
+
+@pytest.fixture
+def llm(monkeypatch: pytest.MonkeyPatch) -> MockLLM:
+    fake = MockLLM(structured_replies=[])  # TODO: the replies the nodes should get
+    monkeypatch.setattr(context_module, "LLM", lambda *args, **kwargs: fake)
+    return fake
+
+
+@pytest.fixture
+def context(tmp_path, llm: MockLLM) -> Context:
+    return Context(
+        storage_root=str(tmp_path / "storage"),
+        database_url=f"sqlite:///{tmp_path}/test.db",
+    )
+
+
+def test_run_writes_rows(context: Context) -> None:
+    state = graph.invoke({}, context=context)
+
+    assert not state.get("errors")
+    rows = context.database.read(TODO_TABLE, TODO_Row)
+    assert rows  # TODO: the exact rows expected
+
+
+def test_rerun_is_harmless(context: Context) -> None:
+    graph.invoke({}, context=context)
+    state = graph.invoke({}, context=context)
+
+    assert state["inserted"] == 0

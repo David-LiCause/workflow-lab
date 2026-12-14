@@ -2,14 +2,14 @@
 
 import { useComponentEvals } from "@/api/components"
 import { NotBuilt } from "@/components/NotBuilt"
-import { ErrorText, Quiet, Section, Tag } from "@/components/ui"
+import { ErrorText, Quiet, Tag } from "@/components/ui"
 import { cx } from "@/lib/utils"
 
 export function ComponentEvalsView({ name }: { name: string }) {
   const evals = useComponentEvals(name)
 
   return (
-    <Section id="evals" title="Evals" ruled={evals.data?.status === "ok"}>
+    <div className="pt-6">
       {evals.isPending ? (
         <Quiet>Loading evals…</Quiet>
       ) : evals.error ? (
@@ -26,7 +26,7 @@ export function ComponentEvalsView({ name }: { name: string }) {
                 <th
                   key={h}
                   scope="col"
-                  className="border-b border-ink py-2.5 pr-6 font-mono text-label font-normal tracking-[0.08em] text-quiet uppercase"
+                  className="border-b border-rule py-3 pr-6 text-left align-bottom text-sm font-semibold text-ink"
                 >
                   {h}
                 </th>
@@ -47,6 +47,6 @@ export function ComponentEvalsView({ name }: { name: string }) {
           </tbody>
         </table>
       )}
-    </Section>
+    </div>
   )
 }

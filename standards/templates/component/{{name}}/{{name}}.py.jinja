@@ -1,0 +1,27 @@
+"""{{name}} implementation. See ``README.md``."""
+
+from __future__ import annotations
+
+import time
+
+from workflow_lab.components.{{name}}.component_signature import {{Name}}Input, {{Name}}Output
+from workflow_lab.metrics import Metrics, Result
+
+# Plain Python only: components never import langgraph.
+# Optional dependencies: import inside the function or class that needs them, and raise
+# ImportError naming the extra to install if missing.
+
+
+def {{name}}(input: {{Name}}Input) -> Result[{{Name}}Output]:
+    """TODO: one line on what it does. This docstring goes into the README's Interface section."""
+    # The entry point: one input model, then keyword-only clients if it needs any, e.g.
+    #   def {{name}}(input: {{Name}}Input, *, llm: LLM) -> Result[{{Name}}Output]:
+    start = time.perf_counter()
+    output = {{Name}}Output(TODO_result=_TODO_work(input.TODO_text))
+    # Report every metric; zero when it doesn't apply (no paid service → cost_usd=0.0).
+    metrics = Metrics(cost_usd=0.0, duration_s=time.perf_counter() - start)
+    return Result(output=output, metrics=metrics)
+
+
+def _TODO_work(text: str) -> str:
+    raise NotImplementedError

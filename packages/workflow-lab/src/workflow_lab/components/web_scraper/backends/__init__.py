@@ -1,4 +1,4 @@
-"""Fetch backends."""
+"""Fetch backends. Internal: callers use ``web_scraper()``."""
 
 from .base import Fetcher
 from .brightdata import BrightDataFetcher

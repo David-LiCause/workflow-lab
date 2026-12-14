@@ -1,20 +1,35 @@
+"""The Collect graph and the tables it writes. See ``README.md``."""
+
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
 
 from ..context import Context
+from ..models import EVENTS_TABLE, REVIEW_QUEUE_TABLE, Event, ReviewItem
 from .nodes import export, make_scrape_node, merge
-from .sources import SOURCES
+from .sources import SOURCES, NewsSource
 from .state import CollectState
 
-builder = StateGraph(CollectState, context_schema=Context)
-for source in SOURCES:  # one scrape node per news site, run in parallel
-    builder.add_node(source.node, make_scrape_node(source))
-    builder.add_edge(START, source.node)
-builder.add_node("merge", merge)
-builder.add_node("export", export)
-builder.add_edge([s.node for s in SOURCES], "merge")  # waits for every source
-builder.add_edge("merge", "export")
-builder.add_edge("export", END)
 
-graph = builder.compile()
+def build_graph(sources: Sequence[NewsSource] = SOURCES):
+    """Collect: one scrape node per news site (``sources``), all in parallel; then merge and
+    export. Evals pass a single source with saved pages."""
+    builder = StateGraph(CollectState, context_schema=Context)
+    for source in sources:
+        builder.add_node(source.node, make_scrape_node(source))
+        builder.add_edge(START, source.node)
+    builder.add_node("merge", merge)
+    builder.add_node("export", export)
+    builder.add_edge([s.node for s in sources], "merge")  # waits for every source
+    builder.add_edge("merge", "export")
+    builder.add_edge("export", END)
+    return builder.compile()
+
+
+graph = build_graph()
+
+# Every table Collect writes: table name -> row model.
+TABLES: dict[str, type[BaseModel]] = {EVENTS_TABLE: Event, REVIEW_QUEUE_TABLE: ReviewItem}

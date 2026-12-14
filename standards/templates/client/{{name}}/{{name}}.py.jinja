@@ -1,0 +1,29 @@
+"""{{name}} client. See ``README.md``."""
+
+from __future__ import annotations
+
+import os
+
+# Plain Python only: clients never import langgraph.
+# Optional dependencies: import them here, and raise ImportError naming the extra to install if
+# missing.
+
+TODO_SETTING_VAR = "TODO_ENV_VAR"
+
+
+class {{Name}}:
+    """TODO: one line on what it connects to. This docstring goes into the README's Interface."""
+
+    def __init__(self, TODO_setting: str | None = None) -> None:
+        # Configuration only: the setting, or its env var when None. Open the connection here,
+        # once; every method reuses it.
+        self._TODO_setting = TODO_setting or os.environ.get(TODO_SETTING_VAR) or ""
+        if not self._TODO_setting:
+            raise ValueError(f"No TODO_setting: pass TODO_setting=... or set {TODO_SETTING_VAR}")
+
+    def TODO_method(self, TODO_arg: str) -> str:
+        """TODO: one line on what it does. Takes and returns plain data or Pydantic models."""
+        raise NotImplementedError
+
+    def close(self) -> None:
+        """Release the connection. Keep only if the client holds one."""

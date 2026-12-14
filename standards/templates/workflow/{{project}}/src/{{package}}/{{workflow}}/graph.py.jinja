@@ -1,0 +1,29 @@
+"""The {{workflow}} graph and the tables it writes. See ``README.md``.
+
+``graph`` and ``TABLES`` are the workflow's interface, with ``Context``: the README's graph
+diagram and Outputs are generated from them. Register the graph in ``langgraph.json`` as
+``"{{package}}.{{workflow}}.graph:graph"``.
+"""
+
+from __future__ import annotations
+
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
+
+from ..context import Context
+from ..models import TODO_TABLE, TODO_Row
+from .nodes import TODO_step, export
+from .state import {{Workflow}}State
+
+# The common shape is one node per source, run in parallel, then merge, then export.
+builder = StateGraph({{Workflow}}State, context_schema=Context)
+builder.add_node("TODO_step", TODO_step)
+builder.add_node("export", export)
+builder.add_edge(START, "TODO_step")
+builder.add_edge("TODO_step", "export")
+builder.add_edge("export", END)
+
+graph = builder.compile()
+
+# Every table the workflow writes: table name -> row model.
+TABLES: dict[str, type[BaseModel]] = {TODO_TABLE: TODO_Row}
