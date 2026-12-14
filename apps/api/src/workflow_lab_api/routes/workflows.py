@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from workflow_lab.components.storage import Storage
+from workflow_lab.clients.storage import Storage
 from workflow_lab_api.contracts.workflows import (
     Dashboard,
     TableRows,

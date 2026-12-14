@@ -16,7 +16,7 @@ from health_ai_research_digest.models import (
     PaperRow,
     ReviewItem,
 )
-from workflow_lab.llm import MockLLM
+from workflow_lab.clients.llm import MockLLM
 
 FEED = (Path(__file__).parent / "fixtures" / "arxiv_feed.xml").read_text()
 RUN_DATE = date(2026, 11, 25)

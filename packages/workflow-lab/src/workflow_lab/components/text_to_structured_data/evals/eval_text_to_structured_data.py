@@ -14,8 +14,8 @@ from pydantic import BaseModel, Field
 from pydantic_evals import Case, Dataset, increment_eval_metric
 from pydantic_evals.evaluators import Evaluator, EvaluatorContext
 
+from workflow_lab.clients.llm import ClaudeLLM
 from workflow_lab.components.text_to_structured_data import ExtractionRequest, extract
-from workflow_lab.llm import ClaudeLLM
 
 MODEL = "claude-haiku-5-5"
 

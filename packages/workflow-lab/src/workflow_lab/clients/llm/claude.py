@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, TypeVar
 
-from workflow_lab.llm.types import Message
+from workflow_lab.clients.llm.types import Message
 
 try:
     import anthropic

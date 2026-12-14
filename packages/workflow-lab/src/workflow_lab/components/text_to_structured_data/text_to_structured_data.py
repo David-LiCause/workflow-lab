@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from workflow_lab.clients.llm import Message
 from workflow_lab.components.text_to_structured_data.models import (
     ExtractedRow,
     ExtractionRequest,
@@ -19,7 +20,6 @@ from workflow_lab.components.text_to_structured_data.models import (
     RejectionKind,
     T,
 )
-from workflow_lab.llm import Message
 from workflow_lab.metrics import Metrics, Result
 
 _CACHE_VERSION = 1

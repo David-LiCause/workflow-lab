@@ -13,14 +13,14 @@ import pytest
 import sqlalchemy as sa
 from pydantic import BaseModel, Field
 
-from workflow_lab.components.db import (
+from workflow_lab.clients.db import (
     Database,
     RowMismatchError,
     SchemaMismatchError,
     UnknownTableError,
     UpsertResult,
 )
-from workflow_lab.components.db.db import normalize_url
+from workflow_lab.clients.db.db import normalize_url
 
 
 class Status(StrEnum):
@@ -572,8 +572,8 @@ def test_r26_close_releases_connections(tmp_path: Path) -> None:
 def test_r27_import_without_extra_explains_how_to_install(
     monkeypatch: pytest.MonkeyPatch, missing: str
 ) -> None:
-    for name in [m for m in sys.modules if m.startswith("workflow_lab.components.db")]:
+    for name in [m for m in sys.modules if m.startswith("workflow_lab.clients.db")]:
         monkeypatch.delitem(sys.modules, name)
     monkeypatch.setitem(sys.modules, missing, None)
     with pytest.raises(ImportError, match="db"):
-        importlib.import_module("workflow_lab.components.db")
+        importlib.import_module("workflow_lab.clients.db")

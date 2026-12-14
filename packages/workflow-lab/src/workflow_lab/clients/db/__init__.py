@@ -1,6 +1,6 @@
 """Store and read Pydantic rows in a SQL database. See ``SPEC.md`` for the rules."""
 
-from workflow_lab.components.db.db import (
+from workflow_lab.clients.db.db import (
     Database,
     RowMismatchError,
     SchemaMismatchError,

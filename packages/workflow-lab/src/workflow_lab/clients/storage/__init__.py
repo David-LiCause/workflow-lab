@@ -3,6 +3,6 @@
 See ``SPEC.md`` for the rules.
 """
 
-from workflow_lab.components.storage.storage import PathEscapesRootError, Storage
+from workflow_lab.clients.storage.storage import PathEscapesRootError, Storage
 
 __all__ = ["PathEscapesRootError", "Storage"]

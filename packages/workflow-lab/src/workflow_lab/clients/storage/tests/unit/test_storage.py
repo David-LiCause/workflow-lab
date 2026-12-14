@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from workflow_lab.components.storage import PathEscapesRootError, Storage
+from workflow_lab.clients.storage import PathEscapesRootError, Storage
 
 
 @pytest.fixture(params=["local", "memory"])

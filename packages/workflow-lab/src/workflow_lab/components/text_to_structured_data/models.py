@@ -7,7 +7,7 @@ from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, SkipValidation
 
-from workflow_lab.llm import LLM
+from workflow_lab.clients.llm import LLM
 
 T = TypeVar("T", bound=BaseModel)
 

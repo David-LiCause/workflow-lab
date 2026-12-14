@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from sqlalchemy.engine import Connection
 
-from workflow_lab.components.storage import Storage
+from workflow_lab.clients.storage import Storage
 from workflow_lab_api.contracts.workflows import (
     BarWidget,
     Dashboard,

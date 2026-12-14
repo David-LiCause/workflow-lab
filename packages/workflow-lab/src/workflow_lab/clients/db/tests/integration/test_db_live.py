@@ -20,7 +20,7 @@ import pytest
 import sqlalchemy as sa
 from pydantic import BaseModel, Field
 
-from workflow_lab.components.db import Database, UpsertResult
+from workflow_lab.clients.db import Database, UpsertResult
 
 pytestmark = pytest.mark.integration
 

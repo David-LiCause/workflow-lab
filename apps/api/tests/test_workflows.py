@@ -180,7 +180,7 @@ def test_count_by_json_list_and_latest_file(tmp_path):
     (storage_root / "digests" / "digest_2026-11-01.md").write_text("old")
     (storage_root / "digests" / "digest_2026-11-08.md").write_text("# New")
 
-    from workflow_lab.components.storage import Storage
+    from workflow_lab.clients.storage import Storage
 
     specs = [
         CountBy("By source", "companies", "sources", label="Companies", json_list=True),

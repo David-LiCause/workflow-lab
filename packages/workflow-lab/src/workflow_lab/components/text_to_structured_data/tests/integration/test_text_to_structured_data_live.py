@@ -12,6 +12,7 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel, Field
 
+from workflow_lab.clients.llm import ClaudeLLM, Message
 from workflow_lab.components.text_to_structured_data import (
     ExtractionRequest,
     ExtractionResult,
@@ -20,7 +21,6 @@ from workflow_lab.components.text_to_structured_data import (
 from workflow_lab.components.text_to_structured_data.text_to_structured_data import (
     split_into_chunks,
 )
-from workflow_lab.llm import ClaudeLLM, Message
 
 pytestmark = pytest.mark.integration
 

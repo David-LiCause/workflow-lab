@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel
 
-from workflow_lab.llm import ClaudeError, ClaudeLLM, Message, MockLLM
-from workflow_lab.llm import claude as claude_module
+from workflow_lab.clients.llm import ClaudeError, ClaudeLLM, Message, MockLLM
+from workflow_lab.clients.llm import claude as claude_module
 
 
 def test_mock_llm_returns_scripted_replies_in_order():

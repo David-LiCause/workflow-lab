@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel
 
-from workflow_lab.llm import ClaudeLLM, Message
+from workflow_lab.clients.llm import ClaudeLLM, Message
 
 pytestmark = pytest.mark.integration
 

@@ -15,10 +15,10 @@ from functools import cached_property
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, Field
 
-from workflow_lab.components.db import Database
-from workflow_lab.components.storage import Storage
-from workflow_lab.llm import ClaudeLLM
-from workflow_lab.llm.claude import DEFAULT_MODEL
+from workflow_lab.clients.db import Database
+from workflow_lab.clients.llm import ClaudeLLM
+from workflow_lab.clients.llm.claude import DEFAULT_MODEL
+from workflow_lab.clients.storage import Storage
 
 WORKFLOW = "health-ai-research-digest"
 STORAGE_ROOT_VAR = "HEALTH_AI_RESEARCH_DIGEST_STORAGE_ROOT"
