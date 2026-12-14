@@ -12,7 +12,7 @@ from healthtech_market_landscape_boston.context import (
     Context,
 )
 from healthtech_market_landscape_boston.discovery.graph import build_graph
-from healthtech_market_landscape_boston.discovery.nodes import normalize_domain, normalize_name
+from healthtech_market_landscape_boston.discovery.keys import normalize_domain, normalize_name
 from healthtech_market_landscape_boston.discovery.sources import SOURCES
 from healthtech_market_landscape_boston.models import (
     COMPANIES_TABLE,

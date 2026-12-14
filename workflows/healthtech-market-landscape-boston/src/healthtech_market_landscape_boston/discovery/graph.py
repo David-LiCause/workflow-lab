@@ -1,11 +1,22 @@
+"""The Discovery graph and the tables it writes. See ``README.md``."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
+from pydantic import BaseModel
 
 from ..context import Context
+from ..models import (
+    COMPANIES_TABLE,
+    REVIEW_QUEUE_TABLE,
+    VC_TABLE,
+    Company,
+    ExtractedVC,
+    ReviewItem,
+)
 from .nodes import export, make_extract_node, make_scrape_vc_node, merge
 from .sources import SOURCES
 from .state import DiscoveryState, VCTask
@@ -49,3 +60,11 @@ def build_graph(firms: Sequence[VCFirm] | None = None):
 
 
 graph = build_graph()
+
+# Every table Discovery writes: table name -> row model.
+TABLES: dict[str, type[BaseModel]] = {
+    COMPANIES_TABLE: Company,
+    **{source.table: source.extracted_model for source in SOURCES},
+    VC_TABLE: ExtractedVC,
+    REVIEW_QUEUE_TABLE: ReviewItem,
+}

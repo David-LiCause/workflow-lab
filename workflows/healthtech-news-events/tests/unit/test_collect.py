@@ -6,8 +6,9 @@ from pydantic import BaseModel
 
 from healthtech_news_events import context as context_module
 from healthtech_news_events.collect import nodes as nodes_module
+from healthtech_news_events.collect.cleaning import clean_markdown
 from healthtech_news_events.collect.graph import graph
-from healthtech_news_events.collect.nodes import clean_markdown, event_key, normalize_name
+from healthtech_news_events.collect.keys import event_key, normalize_name
 from healthtech_news_events.collect.sources import SOURCES
 from healthtech_news_events.context import (
     DATABASE_URL_VAR,
@@ -192,14 +193,22 @@ def test_a_failed_page_is_logged_and_the_rest_still_run(context, scraper):
     assert len(events(context)) == 2
 
 
-def test_rerun_on_unchanged_pages_changes_nothing_and_skips_the_llm(context, llm):
+def test_rerun_on_the_same_day_reuses_snapshots_and_skips_the_llm(context, llm, scraper):
     graph.invoke({}, context=context)
-    calls = len(llm.calls)
+    calls, fetched = len(llm.calls), len(scraper.fetched)
 
     state = graph.invoke({}, context=context)
 
     assert (state["inserted"], state["updated"]) == (0, 0)
+    assert len(scraper.fetched) == fetched  # same-day snapshots reused
     assert len(llm.calls) == calls  # extraction cache hit
+
+
+def test_records_metrics_for_every_component_call(context):
+    state = graph.invoke({}, context=context)
+
+    pages = sum(len(s.pages) for s in SOURCES)
+    assert len(state["metrics"]) == 2 * pages  # one fetch and one extraction per page
 
 
 def test_a_later_run_adds_new_events_and_keeps_first_seen(tmp_path, llm, scraper):

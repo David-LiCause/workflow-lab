@@ -132,6 +132,13 @@ def test_writes_papers_review_queue_and_digest(context, llm):
     assert "Faster Optimizers" not in digest  # not health AI
 
 
+def test_records_metrics_for_every_extraction(context, llm):
+    state = graph.invoke({}, context=context)
+
+    assert len(state["metrics"]) == 3  # one text_to_structured_data call per paper
+    assert sum(m.llm_calls for m in state["metrics"]) == 3
+
+
 def test_rerun_uses_cache(context, llm):
     graph.invoke({}, context=context)
     state = graph.invoke({}, context=context)

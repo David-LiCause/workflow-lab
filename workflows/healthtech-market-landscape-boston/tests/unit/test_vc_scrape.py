@@ -10,7 +10,7 @@ from healthtech_market_landscape_boston import context as context_module
 from healthtech_market_landscape_boston.context import Context
 from healthtech_market_landscape_boston.discovery import nodes as nodes_module
 from healthtech_market_landscape_boston.discovery.graph import build_graph
-from healthtech_market_landscape_boston.discovery.nodes import split_long_lines
+from healthtech_market_landscape_boston.discovery.cleaning import split_long_lines
 from healthtech_market_landscape_boston.discovery.sources import SOURCES
 from healthtech_market_landscape_boston.discovery.vc_firms import VCFirm
 from healthtech_market_landscape_boston.models import (
@@ -170,6 +170,14 @@ def test_scrapes_each_page_with_the_firms_actions(tmp_path, graph, scraper, llm)
         "snapshots/vc/big_fund-1_2026-11-25.md",
         "snapshots/vc/big_fund-2_2026-11-25.md",
     ]
+
+
+def test_records_metrics_for_every_component_call(tmp_path, graph, scraper, llm):
+    state = graph.invoke({}, context=make_context(tmp_path))
+
+    pages = sum(len(firm.urls) for firm in FIRMS)
+    # one extraction per report, and one fetch and one extraction per firm page
+    assert len(state["metrics"]) == len(SOURCES) + 2 * pages
 
 
 def test_snapshot_keeps_logo_alt_text_and_drops_image_urls(tmp_path, graph, scraper, llm):

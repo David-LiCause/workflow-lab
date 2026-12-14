@@ -3,6 +3,8 @@ from __future__ import annotations
 import operator
 from typing import Annotated, TypedDict
 
+from workflow_lab.metrics import Metrics
+
 from ..models import Company, Extracted, ExtractedVC, ReviewItem
 
 
@@ -25,6 +27,7 @@ class DiscoveryState(TypedDict, total=False):
     vc_extracted: Annotated[dict[str, list[ExtractedVC]], merge_dicts]
     review_queue: Annotated[list[ReviewItem], operator.add]
     errors: Annotated[list[str], operator.add]
+    metrics: Annotated[list[Metrics], operator.add]  # one per component call
     companies: list[Company]  # from merge
     inserted: int  # companies counts, from export
     updated: int

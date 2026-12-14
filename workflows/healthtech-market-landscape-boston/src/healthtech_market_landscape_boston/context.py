@@ -31,14 +31,19 @@ DEFAULT_DATABASE_URL = f"sqlite:///data/db/{WORKFLOW}/companies.db"
 class Context(BaseModel):
     storage_root: str = Field(
         default_factory=lambda: os.environ.get(STORAGE_ROOT_VAR) or DEFAULT_STORAGE_ROOT,
-        description="Local path or bucket URL for reports and other files",
+        description=f"Local path or bucket URL for reports, page snapshots and the extraction "
+        f"cache. Default: ${STORAGE_ROOT_VAR}, else {DEFAULT_STORAGE_ROOT}.",
     )
     database_url: str = Field(
         default_factory=lambda: os.environ.get(DATABASE_URL_VAR) or DEFAULT_DATABASE_URL,
-        description="SQLAlchemy URL for the incumbents and review_queue tables",
+        description=f"SQLAlchemy URL for the companies, extracted_* and review_queue tables. "
+        f"Default: ${DATABASE_URL_VAR}, else {DEFAULT_DATABASE_URL}.",
     )
     model: str = Field(DEFAULT_MODEL, description="Claude model used for extraction")
-    run_date: date = Field(default_factory=date.today, description="Date recorded on rows")
+    run_date: date = Field(
+        default_factory=date.today,
+        description="Date recorded on rows and snapshots. Default: today.",
+    )
     use_unlocker: bool = Field(
         False,
         description="Fall back to Bright Data when a page is blocked (paid; off by default)",

@@ -66,28 +66,36 @@ class Event(BaseModel):
     One row per company, event type and day; the same event on several sites merges into one.
     """
 
-    key: str  # "<normalized company>|<event_type>|<event_date>"
-    company: str
-    event_type: EventType
-    event_date: date
-    headline: str
-    summary: str = ""
-    amount_usd: int | None = None
-    employees_affected: int | None = None
-    counterparty: str = ""
-    sources: list[str] = Field(default_factory=list)  # e.g. healthcaredive, fierce
-    article_urls: list[str] = Field(default_factory=list)
-    source_files: list[str] = Field(default_factory=list)
-    extraction_confidence: float  # lowest across the row's sources
-    first_seen: date | None = None  # first run that found the event
+    key: str = Field(description="`<normalized company>|<event_type>|<event_date>`.")
+    company: str = Field(description="The company the event is about, as first written.")
+    event_type: EventType = Field(description="funding, layoff, acquisition or ipo.")
+    event_date: date = Field(description="The article's publication date.")
+    headline: str = Field(description="Headline of the first article found.")
+    summary: str = Field("", description="One line on the event, from the page.")
+    amount_usd: int | None = Field(
+        None, description="Round size, deal value or IPO amount, in USD; null if not given."
+    )
+    employees_affected: int | None = Field(
+        None, description="Jobs cut, for a layoff; null if not given."
+    )
+    counterparty: str = Field("", description="Acquirer, or named investors; empty otherwise.")
+    sources: list[str] = Field(
+        default_factory=list, description="News sources that reported it, e.g. fierce."
+    )
+    article_urls: list[str] = Field(default_factory=list, description="Every article's URL.")
+    source_files: list[str] = Field(
+        default_factory=list, description="Page snapshots it came from, under the storage root."
+    )
+    extraction_confidence: float = Field(description="LLM confidence, 0-1: lowest across copies.")
+    first_seen: date | None = Field(None, description="Run date of the first run that found it.")
 
 
 class ReviewItem(BaseModel):
     """A row that was not loaded, with the reason. Key: ``(source_file, item)``."""
 
-    source_file: str
-    item: int  # 1-based position among this file's review items
-    kind: str  # validation_error, low_confidence
-    reason: str
-    raw: dict[str, Any] | str
-    extraction_confidence: float | None = None
+    source_file: str = Field(description="Page snapshot the row came from.")
+    item: int = Field(description="1-based position among this file's review items.")
+    kind: str = Field(description="validation_error or low_confidence.")
+    reason: str = Field(description="Why the row was not loaded.")
+    raw: dict[str, Any] | str = Field(description="The row as the LLM returned it.")
+    extraction_confidence: float | None = Field(None, description="LLM confidence, 0-1.")

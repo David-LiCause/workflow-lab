@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 from typing import Literal
 
 import yaml
@@ -41,6 +42,23 @@ class VCFirm(BaseModel):
     @property
     def source_id(self) -> str:
         return f"vc_{self.slug}"
+
+    @property
+    def instructions(self) -> str:
+        """LLM instructions for extracting companies from this firm's pages."""
+        hosts = ", ".join(sorted({urlparse(url).hostname or "" for url in self.urls}))
+        return f"""\
+The text is all or part of a portfolio page of {self.firm_name}, an investor (a venture firm, \
+accelerator or corporate venture arm). Return one row per portfolio company listed, in order. If \
+this part of the page lists no companies, return no rows.
+- Skip everything that is not a portfolio company: navigation, team members, news and blog \
+posts, funds, events, and {self.firm_name} itself.
+- Copy names, descriptions, tags and status as written; do not research or guess.
+- website is the company's own site. Leave it empty when the only link goes to {hosts} (the \
+investor's own profile page), to LinkedIn or to other social media.
+- Some names appear only as logo image text, such as "Acme-Logo" or "Acme logo": use the company \
+name ("Acme").
+- Decide is_health from the name, description and tags."""
 
 
 def load_vc_firms(path: Path = VC_FIRMS_YAML) -> list[VCFirm]:

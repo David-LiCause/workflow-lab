@@ -173,54 +173,68 @@ class PortfolioCompanyRow(BaseModel):
 class Extracted(BaseModel):
     """Fields added to every extracted row. Key: ``key`` (see ``Company.key``)."""
 
-    key: str
-    domain: str  # normalized website domain; "" if none
-    source_file: str  # report the row came from, relative to the storage root
-    extraction_confidence: float  # 0-1, from the LLM
-    extraction_notes: str = ""
+    key: str = Field(description="The company's key; see `companies`.")
+    domain: str = Field(description="Normalized website domain; empty if none.")
+    source_file: str = Field(description="Report or page snapshot the row came from.")
+    extraction_confidence: float = Field(description="LLM confidence in the row, 0-1.")
+    extraction_notes: str = Field("", description="The LLM's notes on the row.")
 
 
 class ExtractedIncumbent(IncumbentRow, Extracted):
-    """A row of ``extracted_incumbents``."""
+    """A row of ``extracted_incumbents``: one row of the incumbents report. Key: ``key``."""
 
 
 class ExtractedBigTech(BigTechRow, Extracted):
-    """A row of ``extracted_big_tech``."""
+    """A row of ``extracted_big_tech``: one row of the big tech report. Key: ``key``."""
 
 
 class ExtractedLandscape(LandscapeRow, Extracted):
-    """A row of ``extracted_landscape``."""
+    """A row of ``extracted_landscape``: one row of the landscape report. Key: ``key``."""
 
 
 class ExtractedVC(PortfolioCompanyRow, Extracted):
     """A row of ``extracted_vc``: one company on one investor's pages. Key: ``(firm, key)``."""
 
-    firm: str  # firm_name from vc_firms.yaml
+    firm: str = Field(description="The investor, as named in vc_firms.yaml.")
 
 
 class Company(BaseModel):
     """A row of the ``companies`` table: Discovery's output. Key: ``key``."""
 
-    key: str  # domain; "<parent>/<unit>" for a big tech unit; "name:<name>" if no website
-    name: str
-    parent_company: str = ""  # big tech units only
-    website: str = ""
-    domain: str = ""
-    archetype: str  # healthcare_incumbent, big_tech_ai_lab, health_tech; unclassified (VC only)
-    sources: list[str] = Field(default_factory=list)  # e.g. research_incumbents, vc_gv
-    source_files: list[str] = Field(default_factory=list)
-    extraction_confidence: float  # lowest across the row's sources
-    first_seen: date | None = None
-    last_seen: date | None = None
-    status: Literal["new", "active", "missing"] = "new"
+    key: str = Field(
+        description="Website domain; `<parent>/<unit>` for a big tech unit; `name:<name>` if "
+        "no website."
+    )
+    name: str = Field(description="Company name, from the first source that listed it.")
+    parent_company: str = Field("", description="Parent company, for big tech units only.")
+    website: str = Field("", description="Website URL; empty if no source gave one.")
+    domain: str = Field("", description="Normalized website domain.")
+    archetype: str = Field(
+        description="healthcare_incumbent, big_tech_ai_lab or health_tech, from the report that "
+        "listed it; unclassified if only investors list it."
+    )
+    sources: list[str] = Field(
+        default_factory=list, description="Sources that list it, e.g. research_incumbents, vc_gv."
+    )
+    source_files: list[str] = Field(
+        default_factory=list, description="Reports and page snapshots it came from."
+    )
+    extraction_confidence: float = Field(description="LLM confidence, 0-1: lowest across sources.")
+    first_seen: date | None = Field(None, description="Run date of the first run that found it.")
+    last_seen: date | None = Field(None, description="Run date of the last run that found it.")
+    status: Literal["new", "active", "missing"] = Field(
+        "new",
+        description="new on the day first seen, then active; missing once every source that "
+        "listed it ran without finding it. Never deleted.",
+    )
 
 
 class ReviewItem(BaseModel):
     """A row that was not loaded, with the reason. Key: ``(source_file, item)``."""
 
-    source_file: str
-    item: int  # 1-based position among this file's review items
-    kind: str  # validation_error, low_confidence, duplicate
-    reason: str
-    raw: dict[str, Any] | str
-    extraction_confidence: float | None = None
+    source_file: str = Field(description="Report or page snapshot the row came from.")
+    item: int = Field(description="1-based position among this file's review items.")
+    kind: str = Field(description="validation_error, low_confidence or duplicate.")
+    reason: str = Field(description="Why the row was not loaded.")
+    raw: dict[str, Any] | str = Field(description="The row as the LLM returned it.")
+    extraction_confidence: float | None = Field(None, description="LLM confidence, 0-1.")

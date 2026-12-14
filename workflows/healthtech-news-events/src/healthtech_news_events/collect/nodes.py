@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -15,6 +14,7 @@ from workflow_lab.components.text_to_structured_data import (
     text_to_structured_data,
 )
 from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
+from workflow_lab.metrics import Metrics
 
 from ..context import USER_AGENT, Context, get_context
 from ..models import (
@@ -25,6 +25,8 @@ from ..models import (
     ExtractedEvent,
     ReviewItem,
 )
+from .cleaning import clean_markdown
+from .keys import event_key
 from .sources import SOURCES, NewsSource
 from .state import CollectState
 
@@ -37,7 +39,8 @@ Node = Callable[[CollectState, Runtime[Context]], dict[str, Any]]
 def make_scrape_node(source: NewsSource) -> Node:
     """Node: fetch each of ``source``'s pages, snapshot it, extract its events with the LLM.
 
-    A page that fails to load is logged in ``errors``; the source's other pages still run.
+    A snapshot from the same run date is reused instead of fetching the page again. A page that
+    fails to load is logged in ``errors``; the source's other pages still run.
     """
 
     def scrape(state: CollectState, runtime: Runtime[Context]) -> dict[str, Any]:
@@ -46,37 +49,43 @@ def make_scrape_node(source: NewsSource) -> Node:
         rows: list[ExtractedEvent] = []
         review: list[ReviewItem] = []
         errors: list[str] = []
+        metrics: list[Metrics] = []
+        fetched_before = False
 
-        for i, (page, url) in enumerate(source.pages):
-            if i:
-                time.sleep(source.crawl_delay_s)  # one page at a time, politely
-            fetched = web_scraper(
-                WebScraperInput(
-                    url=url,
-                    formats=["markdown"],
-                    min_chars=MIN_CHARS,
-                    user_agent=USER_AGENT,
-                    backends=context.scraper_backends,
+        for page, url in source.pages:
+            path = snapshot_path(source, page, context)
+            if not context.storage.exists(path):
+                if fetched_before:
+                    time.sleep(source.crawl_delay_s)  # one page at a time, politely
+                fetched_before = True
+                fetched = web_scraper(
+                    WebScraperInput(
+                        url=url,
+                        formats=["markdown"],
+                        min_chars=MIN_CHARS,
+                        user_agent=USER_AGENT,
+                        backends=context.scraper_backends,
+                    )
                 )
-            ).output
-            if not fetched.ok:
-                errors.append(f"{source.name}/{page}: {url}: {'; '.join(fetched.failures)}")
-                continue
-
-            path = f"snapshots/news/{source.name}-{page}_{context.run_date.isoformat()}.md"
-            text = clean_markdown(fetched.markdown or "")
-            context.storage.write_text(path, text)
+                metrics.append(fetched.metrics)
+                if not fetched.output.ok:
+                    failures = "; ".join(fetched.output.failures)
+                    errors.append(f"{source.name}/{page}: {url}: {failures}")
+                    continue
+                context.storage.write_text(path, clean_markdown(fetched.output.markdown or ""))
             snapshots.append(path)
 
-            result = text_to_structured_data(
+            extracted = text_to_structured_data(
                 TextToStructuredDataInput(
-                    text=text,
+                    text=context.storage.read_text(path),
                     instructions=source.instructions(context.run_date),
                     cache_dir=_local_cache_dir(context.storage_root),
                 ),
                 row_model=EventRow,
                 llm=context.llm,
-            ).output
+            )
+            metrics.append(extracted.metrics)
+            result = extracted.output
             review.extend(
                 ReviewItem(
                     source_file=path,
@@ -105,10 +114,16 @@ def make_scrape_node(source: NewsSource) -> Node:
             "extracted": {source.name: rows},
             "review_queue": review,
             "errors": errors,
+            "metrics": metrics,
         }
 
     scrape.__name__ = source.node
     return scrape
+
+
+def snapshot_path(source: NewsSource, page: str, context: Context) -> str:
+    """Where a page's cleaned text is saved, under the storage root: one file per run date."""
+    return f"snapshots/news/{source.name}-{page}_{context.run_date.isoformat()}.md"
 
 
 def merge(state: CollectState, runtime: Runtime[Context]) -> dict[str, Any]:
@@ -182,29 +197,6 @@ def export(state: CollectState, runtime: Runtime[Context]) -> dict[str, Any]:
         )
     result = db.upsert(EVENTS_TABLE, rows)
     return {"inserted": result.inserted, "updated": result.updated}
-
-
-def clean_markdown(markdown: str) -> str:
-    """Drop images and the site navigation above the first article, to cut what the LLM reads."""
-    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", markdown)
-    first_article = re.search(r"^#{2,4}\s+\[", text, re.MULTILINE)  # a linked headline
-    if first_article:
-        text = text[first_article.start() :]
-    text = re.sub(r"[ \t]+\n", "\n", text)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
-
-
-def event_key(company: str, event_type: str, event_date: str) -> str:
-    return f"{normalize_name(company)}|{event_type}|{event_date}"
-
-
-_SUFFIXES = re.compile(r"\b(inc|incorporated|llc|ltd|corp|corporation|co|plc|holdings)\b")
-
-
-def normalize_name(name: str) -> str:
-    """Lowercase, drop punctuation and suffixes: ``"Acme Health, Inc."`` -> ``"acme health"``."""
-    words = re.sub(r"[^\w\s]", " ", name.lower())
-    return " ".join(_SUFFIXES.sub(" ", words).split())
 
 
 def _union(left: list[str], right: list[str]) -> list[str]:

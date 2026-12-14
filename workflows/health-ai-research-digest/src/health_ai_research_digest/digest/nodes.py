@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from xml.etree.ElementTree import ParseError
@@ -15,10 +13,12 @@ from workflow_lab.components.text_to_structured_data import (
     TextToStructuredDataInput,
     text_to_structured_data,
 )
+from workflow_lab.metrics import Metrics
 
 from ..context import Context, get_context
 from ..models import PAPERS_TABLE, REVIEW_QUEUE_TABLE, PaperFindings, PaperRow, ReviewItem
 from .arxiv import build_query, fetch_feed, parse_feed
+from .render import render_digest
 from .state import DigestState
 
 CACHE_DIR = "cache/extract"  # under the storage root
@@ -52,8 +52,9 @@ def extract(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
     context = get_context(runtime)
     rows: list[PaperRow] = []
     review: list[ReviewItem] = []
+    metrics: list[Metrics] = []
     for paper in state.get("papers", []):
-        result = text_to_structured_data(
+        extracted = text_to_structured_data(
             TextToStructuredDataInput(
                 text=f"# {paper.title}\n\n{paper.abstract}",
                 instructions=INSTRUCTIONS,
@@ -61,7 +62,9 @@ def extract(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
             ),
             row_model=PaperFindings,
             llm=context.llm,
-        ).output
+        )
+        metrics.append(extracted.metrics)
+        result = extracted.output
         if result.rows:
             found = result.rows[0]
             rows.append(
@@ -92,7 +95,7 @@ def extract(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
                     raw=paper.title,
                 )
             )
-    return {"rows": rows, "review_queue": review}
+    return {"rows": rows, "review_queue": review, "metrics": metrics}
 
 
 def export(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
@@ -111,27 +114,10 @@ def export(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
     db.upsert(REVIEW_QUEUE_TABLE, state.get("review_queue", []))
 
     digest_path = f"digests/digest_{context.run_date}.md"
-    context.storage.write_text(digest_path, render_digest(rows, context))
+    context.storage.write_text(
+        digest_path, render_digest(rows, context.run_date, context.lookback_days)
+    )
     return {"inserted": result.inserted, "updated": result.updated, "digest_path": digest_path}
-
-
-def render_digest(rows: list[PaperRow], context: Context) -> str:
-    """Health AI papers grouped by clinical area, one line each."""
-    start = context.run_date - timedelta(days=context.lookback_days - 1)
-    health = [r for r in rows if r.is_health_ai]
-    lines = [
-        f"# Health AI research digest: {start} to {context.run_date}",
-        "",
-        f"{len(rows)} arXiv papers summarized; {len(health)} apply AI to health.",
-    ]
-    by_area: dict[str, list[PaperRow]] = defaultdict(list)
-    for row in health:
-        by_area[row.clinical_area.strip().lower() or "general"].append(row)
-    for area in sorted(by_area):
-        lines += ["", f"## {area.capitalize()}", ""]
-        for r in sorted(by_area[area], key=lambda r: r.title.lower()):
-            lines.append(f"- [{r.title}]({r.url}): {r.one_line_summary}")
-    return "\n".join(lines) + "\n"
 
 
 def _local_cache_dir(storage_root: str) -> Path | None:
