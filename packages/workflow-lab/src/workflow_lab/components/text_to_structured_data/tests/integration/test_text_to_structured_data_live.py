@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel, Field
 
-from workflow_lab.clients.llm import ClaudeLLM, Message
+from workflow_lab.clients.llm import LLM, Message
 from workflow_lab.components.text_to_structured_data import (
     ExtractionRequest,
     ExtractionResult,
@@ -45,7 +45,7 @@ class Company(BaseModel):
 class CountingLLM:
     """Wraps a real LLM and counts structured calls."""
 
-    def __init__(self, inner: ClaudeLLM) -> None:
+    def __init__(self, inner: LLM) -> None:
         self.inner = inner
         self.model = inner.model
         self.calls = 0
@@ -74,7 +74,7 @@ _BASELINE: dict = {}  # filled once per run so the plain and cache tests share o
 
 @pytest.fixture
 def llm(require_anthropic_credentials) -> CountingLLM:
-    return CountingLLM(ClaudeLLM(MODEL, max_tokens=4000))
+    return CountingLLM(LLM(MODEL, max_tokens=4000))
 
 
 @pytest.fixture

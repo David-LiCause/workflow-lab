@@ -99,7 +99,7 @@ class FakeScraper:
 @pytest.fixture
 def llm(monkeypatch):
     fake = FakeLLM(REPLIES)
-    monkeypatch.setattr(context_module, "ClaudeLLM", lambda model: fake)
+    monkeypatch.setattr(context_module, "LLM", lambda model: fake)
     return fake
 
 

@@ -185,7 +185,7 @@ def _def(name: str, fn: Any) -> str:
         elif p.kind is p.VAR_KEYWORD:
             text = f"**{text}"
         if p.default is not p.empty:
-            text = f"{text} = {p.default!r}"
+            text = f"{text} = {_component.py_repr(p.default)}"
         parts.append(text)
     returns = type_name(hints["return"]) if "return" in hints else "None"
     line = f"    {prefix} {name}({', '.join(parts)}) -> {returns}: ..."

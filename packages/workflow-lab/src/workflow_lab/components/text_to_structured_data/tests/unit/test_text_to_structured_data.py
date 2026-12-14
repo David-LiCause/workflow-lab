@@ -5,7 +5,7 @@ import json
 import pytest
 from pydantic import BaseModel, Field
 
-from workflow_lab.clients.llm import MockLLM
+from workflow_lab.clients.llm.tests.mock_llm import MockLLM
 from workflow_lab.components.text_to_structured_data import (
     ExtractionRequest,
     ExtractionResult,

@@ -112,7 +112,7 @@ LLM interface used: `llm.complete_structured(messages, schema)` and `llm.model` 
 ## 6. Config and dependencies
 
 - Needs `pydantic` (extra `llm`). The component itself imports no provider SDK.
-- The real client is `llm.ClaudeLLM` (extra `llm`: `anthropic`, `python-dotenv`); it reads
+- The real client is `workflow_lab.clients.llm.LLM` (extra `llm`: `anthropic`, `python-dotenv`); it reads
   `ANTHROPIC_API_KEY` from the environment or `.env`. See `.env.example`.
 
 ## 7. Out of scope

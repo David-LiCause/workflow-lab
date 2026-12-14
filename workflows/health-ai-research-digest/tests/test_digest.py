@@ -16,7 +16,7 @@ from health_ai_research_digest.models import (
     PaperRow,
     ReviewItem,
 )
-from workflow_lab.clients.llm import MockLLM
+from workflow_lab.clients.llm.tests.mock_llm import MockLLM
 
 FEED = (Path(__file__).parent / "fixtures" / "arxiv_feed.xml").read_text()
 RUN_DATE = date(2026, 11, 25)
@@ -55,7 +55,7 @@ def batch(data, confidence=0.9):
 @pytest.fixture
 def llm(monkeypatch):
     mock = MockLLM(structured_replies=[batch(CXR), batch(OPTIMIZER), batch(BAD)])  # feed order
-    monkeypatch.setattr(context_module, "ClaudeLLM", lambda model: mock)
+    monkeypatch.setattr(context_module, "LLM", lambda model: mock)
     return mock
 
 

@@ -1,4 +1,4 @@
-# db
+# database
 
 ## 1. Purpose
 
@@ -17,7 +17,7 @@ class RowMismatchError(ValueError): ...  # row does not match the table's model
 class SchemaMismatchError(ValueError): ...  # existing table differs from the model
 
 
-class UpsertResult(NamedTuple):
+class UpsertResult(BaseModel):
     inserted: int
     updated: int
 
@@ -89,9 +89,9 @@ class Database:
 **Upsert**
 
 - **R14** `upsert` inserts rows whose key is not in the table and updates rows whose key is
-  already there. It returns `UpsertResult(inserted, updated)`.
+  already there. It returns `UpsertResult(inserted=..., updated=...)`.
 - **R15** A row whose key exists and whose values are all unchanged counts as neither inserted nor
-  updated. Upserting the same rows twice therefore returns `(0, 0)` the second time.
+  updated. Upserting the same rows twice therefore returns `UpsertResult(inserted=0, updated=0)` the second time.
 - **R16** Composite keys match on all key fields together.
 - **R17** One `upsert` call is one transaction. If anything fails, no row from that call is
   written.
@@ -99,7 +99,7 @@ class Database:
 - **R19** Every row must be an instance of the model registered for the table. Anything else (a
   dict, an instance of another model) raises `RowMismatchError` that names the table, and nothing
   is written.
-- **R20** An empty `rows` returns `UpsertResult(0, 0)` and writes nothing.
+- **R20** An empty `rows` returns `UpsertResult(inserted=0, updated=0)` and writes nothing.
 
 **Read**
 

@@ -203,7 +203,16 @@ def _is_model(tp: object) -> bool:
 
 def _param(param: inspect.Parameter, hints: dict[str, Any]) -> str:
     text = f"{param.name}: {type_name(hints[param.name])}"
-    return text if param.default is inspect.Parameter.empty else f"{text} = {param.default!r}"
+    if param.default is inspect.Parameter.empty:
+        return text
+    return f"{text} = {py_repr(param.default)}"
+
+
+def py_repr(value: Any) -> str:
+    """``repr`` with strings in double quotes, as ruff formats Python code."""
+    if isinstance(value, str) and '"' not in value:
+        return '"' + repr(value)[1:-1].replace("\\'", "'") + '"'
+    return repr(value)
 
 
 def _fields_table(model: type[BaseModel] | None) -> str:

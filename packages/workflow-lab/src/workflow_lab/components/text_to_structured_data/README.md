@@ -27,7 +27,7 @@ def extract(request: ExtractionRequest) -> Result[ExtractionResult]: ...
 class ExtractionRequest(BaseModel):
     text: str
     row_model: type[BaseModel]  # every field needs a description
-    llm: LLM  # ClaudeLLM, or MockLLM in tests
+    llm: LLM  # or MockLLM in tests
     instructions: str | None = None
     min_confidence: float = 0.5  # rows below this are rejected
     max_chunk_chars: int = 8000  # long text is split on heading/paragraph boundaries
@@ -54,8 +54,8 @@ reports usage.
 
 - **Install:** `uv sync --extra llm`
 - **Packages:** `anthropic`, `pydantic`, `python-dotenv`
-- **Components:** none (uses `workflow_lab.llm`)
-- **Env vars and services:** the Claude API. `ClaudeLLM` reads `ANTHROPIC_API_KEY` from the
+- **Components:** none (uses the `llm` client, `workflow_lab.clients.llm`)
+- **Env vars and services:** the Claude API. `LLM` reads `ANTHROPIC_API_KEY` from the
   environment or a git-ignored `.env` (copy `.env.example`), or uses an `ant auth login` profile.
 
 ## Example
@@ -67,7 +67,7 @@ LLM as the instruction for what goes in that field.
 from pydantic import BaseModel, Field
 
 from workflow_lab.components.text_to_structured_data import ExtractionRequest, extract
-from workflow_lab.llm import ClaudeLLM
+from workflow_lab.clients.llm import LLM
 
 
 class Company(BaseModel):
@@ -80,7 +80,7 @@ class Company(BaseModel):
 
 report = "| Company | HQ | Raised |\n| --- | --- | --- |\n| Acme Health | Boston | $12M |"
 result = extract(
-    ExtractionRequest(text=report, row_model=Company, llm=ClaudeLLM(), cache_dir=".cache/extract")
+    ExtractionRequest(text=report, row_model=Company, llm=LLM(), cache_dir=".cache/extract")
 )
 
 for item in result.output.rows:
@@ -100,7 +100,7 @@ from typing import TypedDict
 from langgraph.graph import StateGraph
 
 from workflow_lab.components.text_to_structured_data import ExtractionRequest, extract
-from workflow_lab.llm import ClaudeLLM
+from workflow_lab.clients.llm import LLM
 from workflow_lab.metrics import Metrics
 
 
@@ -113,7 +113,7 @@ class State(TypedDict, total=False):
 
 def extract_companies(state: State) -> dict:
     request = ExtractionRequest(
-        text=state["report"], row_model=Company, llm=ClaudeLLM(), cache_dir=".cache/extract"
+        text=state["report"], row_model=Company, llm=LLM(), cache_dir=".cache/extract"
     )
     result = extract(request)
     return {

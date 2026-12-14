@@ -20,7 +20,7 @@ import pytest
 import sqlalchemy as sa
 from pydantic import BaseModel, Field
 
-from workflow_lab.clients.db import Database, UpsertResult
+from workflow_lab.clients.database import Database, UpsertResult
 
 pytestmark = pytest.mark.integration
 
@@ -100,8 +100,8 @@ def test_upsert_counts_and_same_rows_twice_is_noop(live: Live) -> None:
         company("b.com"),
     ]
 
-    assert live.db.upsert(name, rows) == UpsertResult(2, 0)
-    assert live.db.upsert(name, rows) == UpsertResult(0, 0)
+    assert live.db.upsert(name, rows) == UpsertResult(inserted=2, updated=0)
+    assert live.db.upsert(name, rows) == UpsertResult(inserted=0, updated=0)
 
     changed = [company("a.com", name="renamed"), company("c.com")]
     assert live.db.upsert(name, changed) == UpsertResult(inserted=1, updated=1)

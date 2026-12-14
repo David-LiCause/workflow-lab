@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal, NamedTuple, TypeVar, Union, get_args, get_origin
+from typing import Any, Literal, TypeVar, Union, get_args, get_origin
 
 try:
     import sqlalchemy as sa
-    from pydantic import BaseModel, ValidationError
+    from pydantic import BaseModel, Field, ValidationError
 except ImportError as exc:  # pragma: no cover - exercised via sys.modules patching in tests
     raise ImportError(
         "The db component needs SQLAlchemy and Pydantic. Install the extra: uv sync --extra db"
@@ -36,9 +36,11 @@ class SchemaMismatchError(ValueError):
     """An existing table's columns or primary key differ from the model."""
 
 
-class UpsertResult(NamedTuple):
-    inserted: int
-    updated: int
+class UpsertResult(BaseModel):
+    """How many rows one upsert call inserted and updated."""
+
+    inserted: int = Field(description="Rows that were new.")
+    updated: int = Field(description="Existing rows whose values changed.")
 
 
 def normalize_url(url: str) -> str:
@@ -281,7 +283,7 @@ class Database:
             seen.add(key_value)
             encoded.append(values)
         if not encoded:
-            return UpsertResult(0, 0)
+            return UpsertResult(inserted=0, updated=0)
 
         table = reg.table
         inserted = updated = 0
@@ -296,7 +298,7 @@ class Database:
                     rest = {c: v for c, v in values.items() if c not in reg.key}
                     conn.execute(table.update().where(match).values(**rest))
                     updated += 1
-        return UpsertResult(inserted, updated)
+        return UpsertResult(inserted=inserted, updated=updated)
 
     # -- read -------------------------------------------------------------------------------
 

@@ -15,9 +15,9 @@ from functools import cached_property
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, Field
 
-from workflow_lab.clients.db import Database
-from workflow_lab.clients.llm import ClaudeLLM
-from workflow_lab.clients.llm.claude import DEFAULT_MODEL
+from workflow_lab.clients.database import Database
+from workflow_lab.clients.llm import LLM
+from workflow_lab.clients.llm.llm import DEFAULT_MODEL
 from workflow_lab.clients.storage import Storage
 
 WORKFLOW = "health-ai-research-digest"
@@ -50,8 +50,8 @@ class Context(BaseModel):
         return Database(self.database_url)
 
     @cached_property
-    def llm(self) -> ClaudeLLM:
-        return ClaudeLLM(self.model)
+    def llm(self) -> LLM:
+        return LLM(self.model)
 
 
 def get_context(runtime: Runtime[Context]) -> Context:

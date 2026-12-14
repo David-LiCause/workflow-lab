@@ -125,5 +125,4 @@ See [`testing.md`](testing.md) for the rules for each type.
 
 ## Status
 
-None of the three clients (`db`, `llm`, `storage`) meets this standard yet; the client conformance
-tests list what each needs.
+All three clients (`database`, `llm`, `storage`) meet this standard.

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from pydantic_evals import Case, Dataset, increment_eval_metric
 from pydantic_evals.evaluators import Evaluator, EvaluatorContext
 
-from workflow_lab.clients.llm import ClaudeLLM
+from workflow_lab.clients.llm import LLM
 from workflow_lab.components.text_to_structured_data import ExtractionRequest, extract
 
 MODEL = "claude-haiku-5-5"
@@ -87,7 +87,7 @@ _llm = None
 def task(inputs: str) -> dict[str, int | None]:
     """Extract companies from one case's text: {name: raised_usd}. Records cost and calls."""
     global _llm
-    _llm = _llm or ClaudeLLM(MODEL, max_tokens=4000)
+    _llm = _llm or LLM(MODEL, max_tokens=4000)
     result = extract(ExtractionRequest(text=inputs, row_model=Company, llm=_llm))
     increment_eval_metric("llm_calls", result.metrics.llm_calls)
     increment_eval_metric("cost_usd", result.metrics.cost_usd)

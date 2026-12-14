@@ -121,7 +121,7 @@ def scraper(monkeypatch):
 @pytest.fixture
 def llm(monkeypatch):
     fake = FakeLLM()
-    monkeypatch.setattr(context_module, "ClaudeLLM", lambda model: fake)
+    monkeypatch.setattr(context_module, "LLM", lambda model: fake)
     return fake
 
 

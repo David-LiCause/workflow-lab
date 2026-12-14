@@ -165,7 +165,10 @@ def _messages(chunk: str, row_model: type[BaseModel], instructions: str | None) 
     system = _SYSTEM_PROMPT.format(schema=json.dumps(row_model.model_json_schema(), indent=2))
     if instructions:
         system += f"\n\nAdditional instructions:\n{instructions}"
-    return [Message("system", system), Message("user", f"<text>\n{chunk}\n</text>")]
+    return [
+        Message(role="system", content=system),
+        Message(role="user", content=f"<text>\n{chunk}\n</text>"),
+    ]
 
 
 def _call_llm(request: ExtractionRequest[Any]) -> tuple[list[_RawRow], int]:

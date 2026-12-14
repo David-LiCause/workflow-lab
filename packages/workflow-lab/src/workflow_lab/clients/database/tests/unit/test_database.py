@@ -13,14 +13,14 @@ import pytest
 import sqlalchemy as sa
 from pydantic import BaseModel, Field
 
-from workflow_lab.clients.db import (
+from workflow_lab.clients.database import (
     Database,
     RowMismatchError,
     SchemaMismatchError,
     UnknownTableError,
     UpsertResult,
 )
-from workflow_lab.clients.db.db import normalize_url
+from workflow_lab.clients.database.database import normalize_url
 
 
 class Status(StrEnum):
@@ -346,7 +346,9 @@ def test_r13_scalar_values_round_trip(db: Database) -> None:
 
 
 def test_r14_inserts_new_and_updates_existing(db: Database) -> None:
-    assert db.upsert("companies", [company("a.com"), company("b.com")]) == UpsertResult(2, 0)
+    assert db.upsert("companies", [company("a.com"), company("b.com")]) == UpsertResult(
+        inserted=2, updated=0
+    )
     result = db.upsert("companies", [company("a.com", status="reviewed"), company("c.com")])
     assert result == UpsertResult(inserted=1, updated=1)
     by_domain = {c.domain: c for c in db.read("companies", Company)}
@@ -355,9 +357,9 @@ def test_r14_inserts_new_and_updates_existing(db: Database) -> None:
     assert by_domain["b.com"].status == "new"
 
 
-def test_r14_result_unpacks(db: Database) -> None:
-    inserted, updated = db.upsert("companies", [company()])
-    assert (inserted, updated) == (1, 0)
+def test_r14_result_has_counts(db: Database) -> None:
+    result = db.upsert("companies", [company()])
+    assert (result.inserted, result.updated) == (1, 0)
 
 
 # R15: unchanged rows are a no-op
@@ -375,13 +377,15 @@ def test_r15_upserting_same_rows_twice_is_a_noop(db: Database) -> None:
         ),
         company("b.com"),
     ]
-    assert db.upsert("companies", rows) == UpsertResult(2, 0)
-    assert db.upsert("companies", rows) == UpsertResult(0, 0)
+    assert db.upsert("companies", rows) == UpsertResult(inserted=2, updated=0)
+    assert db.upsert("companies", rows) == UpsertResult(inserted=0, updated=0)
 
 
 def test_r15_changed_json_value_counts_as_update(db: Database) -> None:
     db.upsert("companies", [company(sources=["vc"])])
-    assert db.upsert("companies", [company(sources=["vc", "news"])]) == UpsertResult(0, 1)
+    assert db.upsert("companies", [company(sources=["vc", "news"])]) == UpsertResult(
+        inserted=0, updated=1
+    )
     assert db.read("companies", Company)[0].sources == ["vc", "news"]
 
 
@@ -391,8 +395,12 @@ def test_r15_changed_json_value_counts_as_update(db: Database) -> None:
 def test_r16_composite_key_matches_on_all_fields() -> None:
     d = Database("sqlite://")
     d.ensure_table("edges", Edge, key=["src", "dst"])
-    assert d.upsert("edges", [Edge(src="a", dst="b"), Edge(src="a", dst="c")]) == (2, 0)
-    assert d.upsert("edges", [Edge(src="a", dst="b", weight=5), Edge(src="b", dst="a")]) == (1, 1)
+    assert d.upsert("edges", [Edge(src="a", dst="b"), Edge(src="a", dst="c")]) == UpsertResult(
+        inserted=2, updated=0
+    )
+    assert d.upsert(
+        "edges", [Edge(src="a", dst="b", weight=5), Edge(src="b", dst="a")]
+    ) == UpsertResult(inserted=1, updated=1)
     assert [(e.src, e.dst, e.weight) for e in d.read("edges", Edge)] == [
         ("a", "b", 5),
         ("a", "c", 1),
@@ -447,7 +455,7 @@ def test_r19_instance_of_other_model_raises(db: Database) -> None:
 
 
 def test_r20_empty_rows_is_a_noop(db: Database) -> None:
-    assert db.upsert("companies", []) == UpsertResult(0, 0)
+    assert db.upsert("companies", []) == UpsertResult(inserted=0, updated=0)
     assert db.read("companies", Company) == []
 
 
@@ -572,8 +580,8 @@ def test_r26_close_releases_connections(tmp_path: Path) -> None:
 def test_r27_import_without_extra_explains_how_to_install(
     monkeypatch: pytest.MonkeyPatch, missing: str
 ) -> None:
-    for name in [m for m in sys.modules if m.startswith("workflow_lab.clients.db")]:
+    for name in [m for m in sys.modules if m.startswith("workflow_lab.clients.database")]:
         monkeypatch.delitem(sys.modules, name)
     monkeypatch.setitem(sys.modules, missing, None)
     with pytest.raises(ImportError, match="db"):
-        importlib.import_module("workflow_lab.clients.db")
+        importlib.import_module("workflow_lab.clients.database")

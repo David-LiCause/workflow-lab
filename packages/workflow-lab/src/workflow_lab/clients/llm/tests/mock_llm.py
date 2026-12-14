@@ -1,10 +1,10 @@
-"""Scripted LLM for tests and offline development (no API key needed)."""
+"""MockLLM: a scripted stand-in for LLM in unit tests (no API key needed). Not exported."""
 
 from __future__ import annotations
 
 from typing import Any, TypeVar
 
-from workflow_lab.clients.llm.types import Message
+from workflow_lab.clients.llm import Message
 
 S = TypeVar("S")
 
@@ -25,7 +25,8 @@ class MockLLM:
         model: str = "mock",
     ) -> None:
         self._replies = [
-            Message("assistant", r) if isinstance(r, str) else r for r in (replies or [])
+            Message(role="assistant", content=r) if isinstance(r, str) else r
+            for r in (replies or [])
         ]
         self._structured_replies = list(structured_replies or [])
         self.model = model

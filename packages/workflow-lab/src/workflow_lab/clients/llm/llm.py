@@ -1,30 +1,29 @@
-"""Claude client for the LLM interface, using the Anthropic API's structured output."""
+"""Claude client, using the Anthropic API's structured output."""
 
 from __future__ import annotations
 
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
-from workflow_lab.clients.llm.types import Message
+from pydantic import BaseModel, Field
 
-try:
-    import anthropic
-    from dotenv import find_dotenv, load_dotenv
-except ImportError as exc:  # pragma: no cover
-    raise ImportError(
-        "ClaudeLLM needs the Anthropic SDK. Install the extra: uv sync --extra llm"
-    ) from exc
-
-S = TypeVar("S")
+S = TypeVar("S", bound=BaseModel)
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
+
+
+class Message(BaseModel):
+    """One message in a conversation with the model."""
+
+    role: Literal["system", "user", "assistant"] = Field(description="Who the message is from.")
+    content: str = Field("", description="The message text.")
 
 
 class ClaudeError(RuntimeError):
     """Claude declined or could not finish the request."""
 
 
-class ClaudeLLM:
-    """``LLM`` backed by the Anthropic Messages API.
+class LLM:
+    """Claude, through the Anthropic Messages API.
 
     ``.env`` is loaded first if present. Credentials are then resolved by the Anthropic SDK, in
     order: ``api_key`` (if you pass one), ``ANTHROPIC_API_KEY``, ``ANTHROPIC_AUTH_TOKEN``, the
@@ -44,19 +43,28 @@ class ClaudeLLM:
         self.model = model
         self.max_tokens = max_tokens
         if client is None:
+            try:
+                import anthropic
+                from dotenv import find_dotenv, load_dotenv
+            except ImportError as exc:  # pragma: no cover
+                raise ImportError(
+                    "LLM needs the Anthropic SDK. Install the extra: uv sync --extra llm"
+                ) from exc
             load_dotenv(find_dotenv(usecwd=True))
             client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
         self._client = client
 
     def complete(self, messages: list[Message]) -> Message:
+        """Answer ``messages`` with a text reply from the assistant."""
         response = self._client.messages.create(
             model=self.model, max_tokens=self.max_tokens, **_split(messages)
         )
         _check_stop(response)
         text = "".join(b.text for b in response.content if b.type == "text")
-        return Message("assistant", text)
+        return Message(role="assistant", content=text)
 
     def complete_structured(self, messages: list[Message], schema: type[S]) -> S:
+        """Answer ``messages`` with an instance of the Pydantic model ``schema``."""
         response = self._client.messages.parse(
             model=self.model,
             max_tokens=self.max_tokens,

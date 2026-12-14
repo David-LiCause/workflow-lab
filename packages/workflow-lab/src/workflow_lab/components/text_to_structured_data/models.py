@@ -24,7 +24,7 @@ class ExtractionRequest(BaseModel, Generic[T]):
         description="Pydantic model for one row. Every field needs a description: it tells the "
         "LLM what to extract."
     )
-    llm: SkipValidation[LLM] = Field(description="Any LLM client: ClaudeLLM, or MockLLM in tests.")
+    llm: SkipValidation[LLM] = Field(description="The LLM client, or MockLLM in tests.")
     instructions: str | None = Field(None, description="Extra instructions for the LLM.")
     min_confidence: float = Field(
         0.5, ge=0, le=1, description="Rows below this confidence are rejected."
