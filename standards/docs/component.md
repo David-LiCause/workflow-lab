@@ -14,7 +14,8 @@ call. New components start from the template in
 - **One entry point.** Each component does one operation, through one public function. See
   [Interface](#interface).
 - **Resources are clients, not components.** Anything that holds state across calls (an LLM, a
-  database connection, a browser) is a client: built once by the workflow and passed in. See
+  database connection, a browser) is a client in `workflow_lab/clients/`: built once by the
+  workflow and passed in. See
   [`client.md`](client.md).
 
 ## Interface
@@ -149,10 +150,10 @@ See [`testing.md`](testing.md) for when each type applies and the rules for each
 
 ## Status
 
-None of the four components (`db`, `storage`, `text_to_structured_data`, `web_scraper`) meets the
-interface rules yet, so the interface conformance tests fail for them:
+Neither component (`text_to_structured_data`, `web_scraper`) meets the interface rules yet, so the
+interface conformance tests fail for them:
 
 - `text_to_structured_data`: its function is `extract()`, not `text_to_structured_data()`; it
   carries `llm` and `row_model` inside its input; and it has no generated Interface section.
-- `db`, `storage`, `web_scraper`: classes with several methods. Each needs a client plus
-  single-function components built on it.
+- `web_scraper`: a class with several methods. It needs a single-function component, with any
+  shared connection (the browser) moved into a client.

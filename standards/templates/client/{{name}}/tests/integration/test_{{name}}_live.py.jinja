@@ -1,0 +1,27 @@
+"""Integration tests for {{name}}. Only for clients with `requires_integration_tests: true` in
+README.md.
+
+Talks to TODO (the real service); checks the contract (it connects, calls return the expected
+types and fields). Keep it to one or two cheap cases.
+Run, from the client folder: `uv run pytest -m integration tests/integration`
+Needs: TODO env vars in .env (add them to .env.example). Missing vars fail the test, not skip it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import pytest
+
+from workflow_lab.clients.{{name}} import {{Name}}
+
+pytestmark = pytest.mark.integration
+
+
+def test_TODO_live(require_env: Callable[..., dict[str, str]]) -> None:
+    env = require_env("TODO_ENV_VAR")  # fails the test if the var is missing; returns the values
+    client = {{Name}}(env["TODO_ENV_VAR"])  # connects to the real service
+    try:
+        assert client.TODO_method("TODO input")  # TODO: check the contract
+    finally:
+        client.close()
