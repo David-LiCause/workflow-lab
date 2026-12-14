@@ -28,8 +28,12 @@ The interface is defined once, in code. The README's Interface section is genera
 ```python
 # context.py
 class Context(BaseModel):
-    storage_root: str = Field(default_factory=..., description="Files. Default: $X_STORAGE_ROOT, ...")
-    database_url: str = Field(default_factory=..., description="Tables. Default: $X_DATABASE_URL, ...")
+    storage_root: str = Field(
+        default_factory=..., description="Files. Default: $X_STORAGE_ROOT, ..."
+    )
+    database_url: str = Field(
+        default_factory=..., description="Tables. Default: $X_DATABASE_URL, ..."
+    )
 
     @cached_property
     def database(self) -> Database:  # clients: built once per run from the settings
