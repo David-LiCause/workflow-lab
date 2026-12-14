@@ -16,6 +16,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from workflow_lab_api.components.catalog import without_header
+
 ROOT_VAR = "WORKFLOW_LAB_ROOT"
 
 
@@ -39,8 +41,9 @@ class WorkflowEntry:
 
     @property
     def readme(self) -> str:
+        """The project README, without its `---` header block."""
         path = self.project_dir / "README.md"
-        return path.read_text(encoding="utf-8") if path.is_file() else ""
+        return without_header(path.read_text(encoding="utf-8")) if path.is_file() else ""
 
     @property
     def description(self) -> str:

@@ -9,8 +9,8 @@ from pydantic import BaseModel
 from healthtech_market_landscape_boston import context as context_module
 from healthtech_market_landscape_boston.context import Context
 from healthtech_market_landscape_boston.discovery import nodes as nodes_module
-from healthtech_market_landscape_boston.discovery.graph import build_graph
 from healthtech_market_landscape_boston.discovery.cleaning import split_long_lines
+from healthtech_market_landscape_boston.discovery.graph import build_graph
 from healthtech_market_landscape_boston.discovery.sources import SOURCES
 from healthtech_market_landscape_boston.discovery.vc_firms import VCFirm
 from healthtech_market_landscape_boston.models import (
