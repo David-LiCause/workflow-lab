@@ -1,0 +1,63 @@
+# Pull requests that change a protected path wait for manual approval.
+#
+# "Standards approval" uses the `standards-review` environment, whose required reviewer must
+# approve before the job runs. When no protected path changed, the job is skipped, which counts
+# as passing.
+#
+# pull_request_target runs this file from main, not from the pull request, so a pull request
+# can't edit its own gate. That trigger is only safe while this workflow never checks out or runs
+# the pull request's code: it only lists changed file names.
+name: Standards gate
+
+on:
+  pull_request_target:
+    branches: [main]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: standards-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# The job names are the check names the ruleset on main requires. Renaming one means updating it.
+jobs:
+  detect:
+    name: Protected paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      protected: ${{ steps.files.outputs.protected }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          PROTECTED: ^(standards|\.github)/
+        run: |
+          set -euo pipefail
+          # previous_filename: moving a file out of a protected folder counts too.
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          matches=$(grep -E "$PROTECTED" <<< "$files" || true)
+          # GitHub lists at most 3000 files; past that, ask for approval.
+          if [ -n "$matches" ] || [ "$CHANGED_FILES" -ge 3000 ]; then
+            echo "protected=true" >> "$GITHUB_OUTPUT"
+            printf 'Needs approval. Protected files changed:\n%s\n' "$matches"
+          else
+            echo "protected=false" >> "$GITHUB_OUTPUT"
+            echo "No protected files changed."
+          fi
+
+  approve:
+    name: Standards approval
+    needs: detect
+    if: needs.detect.outputs.protected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: standards-review
+    permissions: {}
+    steps:
+      - run: echo "Protected changes approved."
