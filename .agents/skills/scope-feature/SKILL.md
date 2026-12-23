@@ -15,8 +15,8 @@ description: Scope a new product idea or feature for workflow-lab, by interviewi
 | **2. Technical design** | The PRD is approved | A design, then GitHub issues | [`references/technical-design.md`](references/technical-design.md) |
 
 **Checkpoints:** stop at each one and wait for the user.
-1. **After the PRD:** it starts as `Status: Draft`. Only the user's explicit approval changes it to `Status: Approved`, and mode 2 doesn't start until then.
-2. **Before creating issues:** show the full list. Create nothing on GitHub until the user says yes.
+1. **After the PRD:** it stays a draft in the conversation until the user explicitly approves it. It's then saved as a GitHub feature issue marked `Status: Approved`, and mode 2 can start.
+2. **Before creating task issues:** show the full list. Create none of them until the user says yes.
 
 **Out of scope**
 - Building anything: the issues are handed to the core skills.

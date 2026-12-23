@@ -21,4 +21,5 @@
 
 **Ends at checkpoint 1:** the user approves the PRD or asks for changes.
 
-**To decide:** where PRDs are saved. This repo is public, so anything committed or posted in an issue is too.
+**Where it's saved:** in a GitHub issue, using the [feature template](../../../../.github/ISSUE_TEMPLATE/feature.md). This
+repo is public, so leave out anything confidential.
