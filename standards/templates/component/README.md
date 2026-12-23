@@ -2,7 +2,7 @@
 
 Starter files for a new component in `packages/workflow-lab`. Everything for one component lives
 in one folder: code, README, tests and evals. The folder goes in
-`packages/workflow-lab/src/workflow_lab/components/`. `/new-component` copies from here.
+`packages/workflow-lab/src/workflow_lab/components/`. The `create-component` skill copies from here.
 
 ```
 {{name}}/

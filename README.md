@@ -120,5 +120,15 @@ uv run pytest                    # unit tests (integration: add -m integration)
 uv run ruff check . && uv run ruff format .
 ```
 
-New components are built with the `new-component` skill (`.agents/skills/`). Testing details are
-in the [workflow-lab package README](packages/workflow-lab/README.md#testing).
+Testing details are in the [workflow-lab package README](packages/workflow-lab/README.md#testing).
+
+### Skills
+
+Work on this repo goes through these skills (`.agents/skills/`). Clients are created by hand, from
+their [template](standards/templates/client/README.md).
+
+| Skill | Does |
+| --- | --- |
+| `scope-feature` | Turns an idea into a PRD, then a technical design and GitHub issues |
+| `create-component`, `create-workflow` | Build a new one from its template, tests first |
+| `revise-component`, `revise-workflow` | Change what one does, or improve its eval results |

@@ -57,7 +57,7 @@ function ComponentIndex() {
       )}
       <div className="mt-10 max-w-md">
         <Callout title="Adding a component">
-          Use the <code className="font-mono text-[13px]">new-component</code> skill: it writes the spec, tests, code
+          Use the <code className="font-mono text-[13px]">create-component</code> skill: it writes the tests, code
           and README.
         </Callout>
       </div>
