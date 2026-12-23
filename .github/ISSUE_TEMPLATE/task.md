@@ -1,18 +1,20 @@
 ---
 name: Task
-about: One piece of work, small enough for one pull request.
+about: One pull request of work. Add it to its feature as a sub-issue.
 ---
 
-**Feature:** <!-- parent issue, e.g. #12 -->
-**Skill:** <!-- create-component, revise-component, create-workflow, revise-workflow, or none -->
-**Depends on:** <!-- issues to finish first, or none -->
+**Skill:** <!-- create-component, revise-component, create-workflow, revise-workflow or none -->
 
 ## Goal
 
+<!-- What this adds, and why the feature needs it -->
+
 ## Scope
+
+<!-- Inputs, outputs and behavior -->
 
 ## Acceptance criteria
 
-- [ ]
+- [ ] <!-- Something a reviewer can check -->
 
 ## Out of scope
