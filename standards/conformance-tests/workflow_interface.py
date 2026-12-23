@@ -28,7 +28,7 @@ from typing import Any
 from pydantic import BaseModel, TypeAdapter
 from pydantic.fields import FieldInfo
 
-from workflow_lab.metrics import Metrics
+from metrics import Metrics
 
 _spec = importlib.util.spec_from_file_location(
     "component_interface", Path(__file__).with_name("component_interface.py")

@@ -1,6 +1,6 @@
 # Components
 
-A component is a reusable piece of plain Python in `packages/workflow-lab` that workflow nodes
+A component is a reusable piece of plain Python in `components/` that workflow nodes
 call. New components start from the template in
 [`../templates/component/`](../templates/component/).
 
@@ -14,7 +14,7 @@ call. New components start from the template in
 - **One entry point.** Each component does one operation, through one public function. See
   [Interface](#interface).
 - **Resources are clients, not components.** Anything that holds state across calls (an LLM, a
-  database connection, a browser) is a client in `workflow_lab/clients/`: built once by the
+  database connection, a browser) is a client in `clients/`: built once by the
   workflow and passed in. See
   [`client.md`](client.md).
 
@@ -51,7 +51,7 @@ def text_to_structured_data(
   can be a cache key, a tool schema and an eval case.
 - **Other parameters are keyword-only and typed**: clients (`llm: LLM`) and other objects that
   aren't data, such as a model class. Workflows pass real clients; tests pass fakes.
-- **Returns `Result[Output]`** from `workflow_lab.metrics`: the output (a Pydantic model of plain
+- **Returns `Result[Output]`** from `metrics`: the output (a Pydantic model of plain
   data) plus `Metrics`.
 - **Every field of the input and output models has a description.**
 - **Errors:** expected failures (a rejected row, a blocked page) are part of the output. Unexpected
@@ -85,7 +85,7 @@ paid service reports `cost_usd=0.0`.
 ## Layout
 
 ```
-packages/workflow-lab/src/workflow_lab/components/<name>/
+components/<name>/
   __init__.py             # public API
   component_signature.py  # input and output types (Pydantic)
   <name>.py               # the entry point
@@ -119,7 +119,7 @@ web_scraper/
 - **The entry point stays thin.** `<name>.py` calls into the other modules, so the main flow reads
   in one place.
 - **`__all__` is the boundary.** Every other module is internal. Code outside the component imports
-  only from the package (`workflow_lab.components.<name>`).
+  only from the package (`components.<name>`).
 
 ## README
 
@@ -137,7 +137,7 @@ between markers), **Dependencies**, **Example**, **Using it in LangGraph**.
 
 ## Dependencies
 
-- Third-party packages go in an optional extra in `packages/workflow-lab/pyproject.toml`.
+- Third-party packages go in an optional extra in the root `pyproject.toml`.
   Workflows install the extras they need, e.g. `workflow-lab[db,llm]`.
 - Import optional packages inside the component, and raise `ImportError` naming the extra to
   install if missing.

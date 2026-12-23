@@ -20,7 +20,7 @@ npm --prefix apps/web run build # typecheck + build
 - **Workflows tab:** pick a workflow (order follows `graphs` in `langgraph.json`) to see its
   dashboard (KPI cards and charts from a per-workflow config), a table browser over its database
   (paged, searchable, read-only), its graph (Mermaid) and its README.
-- **Components tab:** each `workflow_lab.components` component with an **Info** view (public
+- **Components tab:** each `components` component with an **Info** view (public
   signatures, README, SPEC) and an **Evals** view, which shows "Not built yet".
 - **API:** read-only routes for both tabs (see Contracts), with pytest tests against temp SQLite
   files.

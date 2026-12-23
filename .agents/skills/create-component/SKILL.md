@@ -29,7 +29,7 @@ After that, work through to the end, stopping only if the scope turns out to be 
    never loosen one to get a pass.
 5. Write integration tests and evals if the README header calls for them. Base eval cases on
    realistic inputs, including hard ones.
-6. Fill in the README, and add the component to the table in `packages/workflow-lab/README.md`.
+6. Fill in the README, and add the component to the table in the root `README.md`.
 
 Add packages with `uv add --package workflow-lab --optional <extra> <package>`. Add a new extra to
 `workflow-lab[...]` in the root `pyproject.toml` dev group too, or the tests won't have it.

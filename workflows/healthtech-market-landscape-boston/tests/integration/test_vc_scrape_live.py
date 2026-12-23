@@ -4,10 +4,10 @@ import re
 
 import pytest
 
+from components.web_scraper import WebScraperInput, web_scraper
 from healthtech_market_landscape_boston.context import Context
 from healthtech_market_landscape_boston.discovery.nodes import VC_MIN_CHARS
 from healthtech_market_landscape_boston.discovery.vc_firms import load_vc_firms
-from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
 
 pytestmark = pytest.mark.integration
 

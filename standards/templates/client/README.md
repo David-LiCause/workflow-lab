@@ -1,8 +1,8 @@
 # Client template
 
-Starter files for a new client in `packages/workflow-lab`. Everything for one client lives in one
+Starter files for a new client. Everything for one client lives in one
 folder: code, README and tests. The folder goes in
-`packages/workflow-lab/src/workflow_lab/clients/`. See [`../../docs/client.md`](../../docs/client.md).
+`clients/`. See [`../../docs/client.md`](../../docs/client.md).
 
 ```
 {{name}}/
@@ -32,7 +32,7 @@ The client `README.md` has a header and these sections:
 
 ## Using it
 
-1. Copy `{{name}}/` into `packages/workflow-lab/src/workflow_lab/clients/`.
+1. Copy `{{name}}/` into `clients/`.
 2. Replace the placeholders in file names and contents, and drop the `.jinja` suffix.
 3. Fill in every `TODO`. Give the class and every public method a docstring.
 4. Keep `tests/integration/` only when `requires_integration_tests: true`.

@@ -1,9 +1,9 @@
-"""Components routes read the real `workflow_lab.components` package."""
+"""Components routes read the real `components` package."""
 
 import pytest
 from fastapi.testclient import TestClient
 
-import workflow_lab.clients
+import clients
 from workflow_lab_api.components import catalog
 from workflow_lab_api.components.catalog import extra_name, summary_line
 from workflow_lab_api.contracts.components import (
@@ -35,7 +35,7 @@ def test_detail_has_readme_spec_and_signatures():
 
 def test_class_signatures(monkeypatch):
     # No component exports a class with methods or an exception, so read a client's.
-    monkeypatch.setattr(catalog, "components_pkg", workflow_lab.clients)
+    monkeypatch.setattr(catalog, "components_pkg", clients)
     sigs = {s.name: s for s in catalog.signatures("storage")}
     assert "Storage" in sigs
     # self dropped, string annotations unquoted

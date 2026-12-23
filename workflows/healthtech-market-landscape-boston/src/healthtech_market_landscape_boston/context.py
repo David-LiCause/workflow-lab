@@ -15,10 +15,10 @@ from functools import cached_property
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, Field
 
-from workflow_lab.clients.database import Database
-from workflow_lab.clients.llm import LLM
-from workflow_lab.clients.llm.llm import DEFAULT_MODEL
-from workflow_lab.clients.storage import Storage
+from clients.database import Database
+from clients.llm import LLM
+from clients.llm.llm import DEFAULT_MODEL
+from clients.storage import Storage
 
 WORKFLOW = "healthtech-market-landscape-boston"
 STORAGE_ROOT_VAR = "HEALTHTECH_MARKET_LANDSCAPE_BOSTON_STORAGE_ROOT"

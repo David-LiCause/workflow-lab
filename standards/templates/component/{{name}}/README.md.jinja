@@ -31,7 +31,7 @@ Generated from `{{name}}()` and its models. Run `uv run python standards/conform
 ## Example
 
 ```python
-from workflow_lab.components.{{name}} import {{Name}}Input, {{name}}
+from components.{{name}} import {{Name}}Input, {{name}}
 
 result = {{name}}({{Name}}Input(TODO_text="TODO"))
 result.output  # {{Name}}Output
@@ -47,8 +47,8 @@ from typing import TypedDict
 
 from langgraph.graph import StateGraph
 
-from workflow_lab.components.{{name}} import {{Name}}Input, {{Name}}Output, {{name}}
-from workflow_lab.metrics import Metrics
+from components.{{name}} import {{Name}}Input, {{Name}}Output, {{name}}
+from metrics import Metrics
 
 
 class State(TypedDict, total=False):

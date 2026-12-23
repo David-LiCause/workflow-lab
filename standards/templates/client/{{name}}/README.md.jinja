@@ -29,7 +29,7 @@ Generated from `{{Name}}` and its exports. Run `uv run python standards/conforma
 ## Example
 
 ```python
-from workflow_lab.clients.{{name}} import {{Name}}
+from clients.{{name}} import {{Name}}
 
 client = {{Name}}(TODO_setting="TODO")
 client.TODO_method("TODO")
@@ -47,7 +47,7 @@ from functools import cached_property
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, Field
 
-from workflow_lab.clients.{{name}} import {{Name}}
+from clients.{{name}} import {{Name}}
 
 
 class Context(BaseModel):

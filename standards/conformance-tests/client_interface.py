@@ -25,7 +25,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-import workflow_lab.clients as clients_pkg
+import clients as clients_pkg
 
 _spec = importlib.util.spec_from_file_location(
     "component_interface", Path(__file__).with_name("component_interface.py")

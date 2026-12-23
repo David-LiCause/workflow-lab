@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from clients.llm.tests.mock_llm import MockLLM
 from health_ai_research_digest import context as context_module
 from health_ai_research_digest.context import Context
 from health_ai_research_digest.digest import nodes
@@ -16,7 +17,6 @@ from health_ai_research_digest.models import (
     PaperRow,
     ReviewItem,
 )
-from workflow_lab.clients.llm.tests.mock_llm import MockLLM
 
 FEED = (Path(__file__).parent / "fixtures" / "arxiv_feed.xml").read_text()
 RUN_DATE = date(2026, 11, 25)

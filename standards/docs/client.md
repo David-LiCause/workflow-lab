@@ -1,7 +1,7 @@
 # Clients
 
 A client is a long-lived connection to an outside system (a database, file storage, an LLM API, a
-browser) that many workflow nodes share. It is plain Python in `packages/workflow-lab`. New clients
+browser) that many workflow nodes share. It is plain Python in `clients/`. New clients
 start from the template in [`../templates/client/`](../templates/client/).
 
 ## Client or component?
@@ -76,7 +76,7 @@ The conformance tests fail when it is out of date.
 ## Layout
 
 ```
-packages/workflow-lab/src/workflow_lab/clients/<name>/
+clients/<name>/
   __init__.py      # public API
   <name>.py        # the client class
   README.md        # header + sections below
@@ -104,7 +104,7 @@ between markers), **Dependencies**, **Example**, **Using it in LangGraph**.
 
 ## Dependencies
 
-- Third-party packages go in an optional extra in `packages/workflow-lab/pyproject.toml`, e.g.
+- Third-party packages go in an optional extra in the root `pyproject.toml`, e.g.
   `workflow-lab[db]`.
 - Import optional packages inside the client, and raise `ImportError` naming the extra to install
   if missing.

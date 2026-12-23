@@ -3,7 +3,7 @@ from __future__ import annotations
 import operator
 from typing import Annotated, TypedDict
 
-from workflow_lab.metrics import Metrics
+from metrics import Metrics
 
 from ..models import Company, Extracted, ExtractedVC, ReviewItem
 

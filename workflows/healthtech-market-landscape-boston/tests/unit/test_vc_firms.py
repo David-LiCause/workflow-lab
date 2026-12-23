@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
+from components.web_scraper import PageAction
 from healthtech_market_landscape_boston.discovery.vc_firms import VCFirm, load_vc_firms
-from workflow_lab.components.web_scraper import PageAction
 
 FIRM = "- {firm_name: A, urls: ['https://a.com/portfolio'], focus: health_only}\n"
 
