@@ -24,7 +24,7 @@ Claude extract the events, and merges the same story from several pages or sites
 | --- | --- | --- | --- |
 | `storage_root` | `str` | computed | Local path or bucket URL for page snapshots and the extraction cache. Default: $HEALTHTECH_NEWS_EVENTS_STORAGE_ROOT, else data/storage/healthtech-news-events. |
 | `database_url` | `str` | computed | SQLAlchemy URL for the events and review_queue tables. Default: $HEALTHTECH_NEWS_EVENTS_DATABASE_URL, else sqlite:///data/db/healthtech-news-events/events.db. |
-| `model` | `str` | `'claude-sonnet-5-5'` | Claude model used for extraction |
+| `model` | `str` | `'claude-haiku-5-5'` | Claude model used for extraction |
 | `run_date` | `date` | computed | Date recorded on rows and snapshots. Default: today. |
 | `use_unlocker` | `bool` | `False` | Fall back to Bright Data when a page is blocked (paid; off by default) |
 

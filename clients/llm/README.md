@@ -24,7 +24,7 @@ parameter.
 class LLM:
     def __init__(
         self,
-        model: str = "claude-sonnet-5-5",
+        model: str = "claude-haiku-5-5",
         *,
         api_key: str | None = None,
         max_tokens: int = 16000,
