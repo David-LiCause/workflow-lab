@@ -46,8 +46,7 @@ The project `README.md` has a header and these sections:
    when `requires_evals: true`.
 5. Register the graph in `langgraph.json`: add `./workflows/{{project}}` to `dependencies` and
    `"{{package}}.{{workflow}}.graph:graph"` to `graphs`.
-6. Generate the README's Interface section:
-   `uv run python standards/conformance-tests/workflow_interface.py`.
+6. Generate the README's Interface section: `make interface`.
 7. Run `make conformance-test`.
 
 | Placeholder | Meaning | Example |

@@ -211,6 +211,5 @@ def test_readme_interface_current(project: str) -> None:
     if interface.START not in text or interface.END not in text:
         pytest.fail(f"{project}: README.md Interface section needs the markers from the template")
     assert interface.update(text, project) == text, (
-        f"{project}: README.md Interface section is out of date. Run: "
-        "uv run python standards/conformance-tests/workflow_interface.py"
+        f"{project}: README.md Interface section is out of date. Run: make interface"
     )
