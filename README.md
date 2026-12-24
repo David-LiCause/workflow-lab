@@ -38,6 +38,7 @@ Each folder under `workflows/` and `apps/` is a uv workspace member with its own
 
 | Component | What it does | Extra |
 | --- | --- | --- |
+| [`email_sender`](components/email_sender/README.md) | Send one email, plain text and optional HTML, to one recipient over SMTP (Gmail by default) | none |
 | [`text_to_structured_data`](components/text_to_structured_data/README.md) | Turn Markdown or plain text into validated Pydantic rows with an LLM; bad or low-confidence rows are returned as rejected, with the reason | `llm` |
 | [`web_scraper`](components/web_scraper/README.md) | Fetch a page (including JavaScript-rendered content) as Markdown, HTML or a screenshot; escalates from a local browser (Crawl4AI) to Bright Data when blocked | `scraper` |
 

@@ -19,7 +19,8 @@ client = TestClient(app)
 def test_lists_every_component():
     components = [ComponentSummary.model_validate(c) for c in client.get("/api/components").json()]
     by_name = {c.name: c for c in components}
-    assert set(by_name) == {"text_to_structured_data", "web_scraper"}
+    assert set(by_name) == {"email_sender", "text_to_structured_data", "web_scraper"}
+    assert by_name["email_sender"].extra is None
     assert by_name["text_to_structured_data"].extra == "llm"
     assert by_name["web_scraper"].extra == "scraper"
     assert all(c.summary.endswith(".") for c in components)
