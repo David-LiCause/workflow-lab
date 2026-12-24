@@ -24,7 +24,7 @@ investors' portfolio pages (`discovery/vc_firms.yaml`), then merges them into on
 | --- | --- | --- | --- |
 | `storage_root` | `str` | computed | Local path or bucket URL for reports, page snapshots and the extraction cache. Default: $HEALTHTECH_MARKET_LANDSCAPE_BOSTON_STORAGE_ROOT, else data/storage/healthtech-market-landscape-boston. |
 | `database_url` | `str` | computed | SQLAlchemy URL for the companies, extracted_* and review_queue tables. Default: $HEALTHTECH_MARKET_LANDSCAPE_BOSTON_DATABASE_URL, else sqlite:///data/db/healthtech-market-landscape-boston/companies.db. |
-| `model` | `str` | `'claude-sonnet-5-5'` | Claude model used for extraction |
+| `model` | `str` | `'claude-haiku-5-5'` | Claude model used for extraction |
 | `run_date` | `date` | computed | Date recorded on rows and snapshots. Default: today. |
 | `use_unlocker` | `bool` | `False` | Fall back to Bright Data when a page is blocked (paid; off by default) |
 

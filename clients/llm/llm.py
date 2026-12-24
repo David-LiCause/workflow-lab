@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 S = TypeVar("S", bound=BaseModel)
 
-DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_MODEL = "claude-haiku-5-5"
 
 
 class Message(BaseModel):
