@@ -1,13 +1,16 @@
 ---
 name: build-next-issue
-description: Build the next `[AI]` issue in workflow-lab and open a pull request for it, on top of the stack of open ones. Runs unattended on a daily schedule. Use when a scheduled task or the user asks to build the next issue.
+description: Make the changes the owner requested on open factory pull requests in workflow-lab or, if there are none, build the next `[AI]` issue and open a pull request for it on top of the stack. Runs unattended on a daily schedule. Use when a scheduled task or the user asks to build the next issue.
 ---
 
 # Build next issue
 
-Each run brings the open factory pull requests up to date, then turns one `[AI]` issue into one
-pull request that's easy to review. The owner merges them, from the bottom of the stack up:
-`main ← PR 1 ← PR 2 ← PR 3`.
+Each run brings the open factory pull requests up to date, then does one of two things:
+
+- **The owner requested changes on any of them:** make those changes, and start nothing new.
+- **Otherwise:** turn one `[AI]` issue into one pull request that's easy to review.
+
+The owner merges them, from the bottom of the stack up: `main ← PR 1 ← PR 2 ← PR 3`.
 
 This is for the public repo, `David-LiCause/workflow-lab`, only. If that isn't the repo you're in, stop.
 
@@ -28,8 +31,10 @@ These rules also apply to the skill the issue names, wherever it says to ask, ag
 - **Never** merge a pull request, push to `main`, force-push, run integration tests, evals or
   anything else that calls a paid service, or edit `standards/`, `.github/`, `.agents/` or `.claude/`.
 - **Use `gh api` with REST paths.** `gh issue` and `gh pr` may not work in cloud runs.
+- **Don't watch pull requests after the run.** Don't subscribe to their activity, and if an event
+  arrives anyway, do nothing. The next run handles comments, so two runs never change one branch.
 
-## 1. Bring the stack up to date
+## 1. Update the open pull requests
 
 ```bash
 git fetch --prune --unshallow origin || git fetch --prune origin
@@ -54,13 +59,31 @@ For each one:
    `gh api -X PATCH repos/David-LiCause/workflow-lab/pulls/<number> -f base=<branch>`.
 2. **Merge the base branch in,** if it has commits this branch doesn't. Merge, never rebase. Resolve
    conflicts so that both changes keep working.
-3. **Make the changes the owner asked for** in comments and reviews (`issues/<number>/comments`,
-   `pulls/<number>/comments`, `pulls/<number>/reviews`) since your last `🤖` comment, then reply
-   saying what you did.
-4. If anything changed, run the [checks](#3-build-it) and push.
+3. **Make the [changes the owner requested](#requested-changes).**
+4. If anything changed, run the [checks](#3-build-it), push and [wait for CI](#wait-for-ci).
 
 If a pull request can't be brought up to date, comment on it with the reason, leave it and those
 above it as they are, and go on. Update the stack position in any description that's now wrong.
+
+**If you made any requested change, on any pull request, go to [Report](#5-report).** Don't pick an
+issue in this run. Merging a base branch in doesn't count.
+
+### Requested changes
+
+Read the owner's comments and reviews in all three places: `issues/<number>/comments`,
+`pulls/<number>/comments` (on lines of code) and `pulls/<number>/reviews`. A request is open until a
+later `🤖` reply covers it. Work through every open one:
+
+- **Clear enough to act on:** make the change, following the skill the pull request's issue names. If
+  the wording is loose, make the reasonable assumption and say so in the reply.
+- **A question:** answer it. That alone isn't a requested change.
+- **Can't be done here** (the rules above forbid it, or a wrong guess would be costly): change
+  nothing, and reply with the reason or the one question you need answered.
+
+After pushing, update the pull request's description if it's now wrong, and read the comments again
+in case one arrived while you worked. Then reply to each request with what you did: on a line comment
+with `gh api repos/David-LiCause/workflow-lab/pulls/<number>/comments/<comment id>/replies -f body=...`,
+and to the rest in one comment on the pull request, saying which requests it covers.
 
 ## 2. Pick the issue
 
@@ -127,11 +150,14 @@ gh api repos/David-LiCause/workflow-lab/pulls -f title="<title>" -f head=<branch
 
 If the checks still fail after a real effort, open it with `draft=true` and say at the top what fails.
 
-Then wait for CI: `gh api repos/David-LiCause/workflow-lab/commits/<sha>/check-runs`. Fix and push
-until it passes, except `Standards approval`, which waits for the owner. If you can't fix it, add
+### Wait for CI
+
+Check `gh api repos/David-LiCause/workflow-lab/commits/<sha>/check-runs`. Fix and push until
+everything passes, except `Standards approval`, which waits for the owner. If you can't fix it, add
 `[CI failing]` to the start of the title and explain at the top of the description (REST can't turn
 an open pull request into a draft).
 
 ## 5. Report
 
-In a few lines: the new pull request, the stack in merge order, and any issue you blocked and why.
+In a few lines: the requested changes you made or the new pull request, any request you couldn't do
+and why, the stack in merge order, and any issue you blocked and why.
