@@ -5,7 +5,7 @@ Turn an approved PRD into a short design, then into task issues.
 ## 1. Check the PRD
 
 Read the feature issue. Stop unless it says `**Status:** Approved` and the user opened it: the repo
-is public, so anyone can open an issue. If the PRD has gaps, go back to mode 1.
+is public, so anyone can open an issue. In a private repo, the user's say-so is enough. If the PRD has gaps, go back to mode 1.
 
 ## 2. Design
 

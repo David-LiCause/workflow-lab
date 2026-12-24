@@ -8,6 +8,9 @@ description: Revise an existing workflow-lab workflow, either to change its scop
 Read [`workflow.md`](../../../standards/docs/workflow.md), then the project's README, graph, nodes
 and tests.
 
+In a repo that includes workflow-lab as a submodule, such as `workflow-lab-private`, the files
+linked here are under `workflow-lab/`, for example `workflow-lab/standards/docs/workflow.md`.
+
 Pick one path. If the request needs both, finish the scope change first.
 
 | Path | Use when | Inputs and tables |
@@ -15,7 +18,8 @@ Pick one path. If the request needs both, finish the scope change first.
 | **A. Change the scope** | It needs new sources, steps or outputs | May change |
 | **B. Improve the results** | It should do the same thing better, cheaper or faster | Stay the same |
 
-If the change belongs inside a component, make it there with `revise-component`.
+If the change belongs inside a component, make it there with `revise-component`, in the public
+workflow-lab repo.
 
 ## A. Change the scope
 
@@ -25,8 +29,9 @@ If the change belongs inside a component, make it there with `revise-component`.
    Agree a plan with the user first. Never drop or rebuild a table that holds data without their
    say-so.
 3. Update the tests first, and check the new ones fail. Then change the code until they pass.
-4. Update the README and add eval cases for the new behavior. Check whether the web app's
-   dashboards (`apps/api/src/workflow_lab_api/workflows/dashboards.py`) use anything you changed.
+4. Update the README and add eval cases for the new behavior. If the repo has the web app, check
+   whether its dashboards (`apps/api/src/workflow_lab_api/workflows/dashboards.py`) use anything
+   you changed.
 
 ## B. Improve the results
 
@@ -47,7 +52,7 @@ between runs isn't a gain. Don't write code or prompts that only fit the eval ca
 ## Check
 
 ```bash
-uv run python standards/conformance-tests/workflow_interface.py   # writes the README Interface section
+make interface   # writes the README Interface section
 uv run pytest && make conformance-test
 uv run ruff check . && uv run ruff format .
 ```

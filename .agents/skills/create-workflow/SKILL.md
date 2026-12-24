@@ -9,6 +9,9 @@ Read [`workflow.md`](../../../standards/docs/workflow.md) and
 [`testing.md`](../../../standards/docs/testing.md) first. They define what a workflow must be; this
 skill is the order to work in.
 
+In a repo that includes workflow-lab as a submodule, such as `workflow-lab-private`, the files
+linked here are under `workflow-lab/`, for example `workflow-lab/standards/docs/workflow.md`.
+
 ## 1. Agree the scope
 
 Start from the task issue if there is one, and ask only about what's missing:
@@ -18,7 +21,8 @@ Start from the task issue if there is one, and ask only about what's missing:
 - **Limits:** cost per run, how often it runs, and what it should ignore.
 
 Read the READMEs of the existing components and clients, and plan to use them. If one is missing,
-stop and tell the user: components are built first, with `create-component`.
+stop and tell the user: components are built first, with `create-component`, in the public
+workflow-lab repo.
 
 Show the graph as a small diagram with the output tables, and wait for the user's go-ahead. After
 that, work through to the end, stopping only if the scope turns out to be wrong.
@@ -39,7 +43,7 @@ that, work through to the end, stopping only if the scope turns out to be wrong.
 ## 3. Check
 
 ```bash
-uv run python standards/conformance-tests/workflow_interface.py   # writes the README Interface section
+make interface   # writes the README Interface section
 uv run pytest && make conformance-test
 uv run ruff check . && uv run ruff format .
 ```
