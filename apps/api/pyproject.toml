@@ -6,7 +6,6 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]>=0.165.2",
     "health-ai-research-digest",
-    "healthtech-market-landscape-boston",
     "healthtech-news-events",
     "pydantic>=2.14.4",
     "workflow-lab[db,storage]",
@@ -20,4 +19,3 @@ build-backend = "uv_build"
 workflow-lab = { workspace = true }
 healthtech-news-events = { workspace = true }
 health-ai-research-digest = { workspace = true }
-healthtech-market-landscape-boston = { workspace = true }

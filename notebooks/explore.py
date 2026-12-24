@@ -18,7 +18,7 @@ def _(mo):
 
     Every workflow's database is attached **read-only** to marimo's built-in DuckDB engine, one
     database per workflow. Browse tables in the **Data Sources** panel, and query them in SQL cells
-    as `<workflow>.<table>`, for example `healthtech_market_landscape_boston.companies`. Tables
+    as `<workflow>.<table>`, for example `healthtech_news_events.events`. Tables
     from different workflows can be joined.
 
     Sources found: SQLite files in `data/db/<workflow>/`, plus any `<WORKFLOW>_DATABASE_URL` set in
@@ -96,37 +96,6 @@ def _(attached, mo):
         FROM duckdb_tables()
         WHERE database_name IN ({", ".join(f"'{d}'" for d in attached) or "NULL"})
         ORDER BY database_name, table_name
-        """
-    )
-
-
-@app.cell
-def _(mo):
-    _df = mo.sql(
-        f"""
-
-        -- select 
-        --     archetype,
-        --     extraction_confidence,
-        --     count(*)
-        -- from healthtech_market_landscape_boston_companies.companies
-        -- group by archetype,
-        --     extraction_confidence
-        -- order by archetype,
-        --     extraction_confidence
-
-        select 
-            archetype,
-            count(*)
-        from healthtech_market_landscape_boston_companies.companies
-        group by archetype
-        order by archetype
-
-        -- select *
-        -- from healthtech_market_landscape_boston_companies.companies
-        -- limit 10
-
-
         """
     )
 

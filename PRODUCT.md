@@ -22,7 +22,7 @@ A workbench over the builder's own repo, not a hosted orchestration platform: it
 ## Operating Context
 
 - Run locally with `make app` (API on :8000, web on :5173). Workflows run from the CLI or LangGraph Studio (`make studio`); their data lands in `data/` (SQLite and files).
-- Workflows today: `health-ai-research-digest` (arXiv papers → structured digest), `healthtech-news-events` (news scraped into a database), `healthtech-market-landscape-boston` (organizations extracted from reports into one deduplicated table).
+- Workflows today: `health-ai-research-digest` (arXiv papers → structured digest), `healthtech-news-events` (news scraped into a database).
 - Development is agent-driven and split into streams that own tabs (see `apps/README.md`, "File ownership").
 
 ## Capabilities and Constraints
