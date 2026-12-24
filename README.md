@@ -199,9 +199,9 @@ their [template](standards/templates/client/README.md).
 | `create-prd-and-tdd` | Turns an idea into a PRD, then a technical design doc (TDD) and GitHub issues |
 | `create-component`, `create-workflow` | Build a new one from its template, tests first |
 | `revise-component`, `revise-workflow` | Change what one does, or improve its eval results |
-| `build-next-issue` | Runs daily: builds the oldest `[AI]` issue and opens a pull request for it |
+| `build-next-issue` | Runs daily: makes the changes you requested on its open pull requests or, if there are none, builds the oldest `[AI]` issue and opens a pull request for it |
 
 Issue titles start with who does the work. `[AI]` means scoped and OK to build now; everything else
 is `[Human]`. The daily pull requests stack, each on the one before, so merge them from the bottom
-up with merge commits. If an issue gets a `blocked` label, answer the question in its comments and
-remove the label.
+up with merge commits. To request a change, comment on the pull request. If an issue gets a
+`blocked` label, answer the question in its comments and remove the label.
