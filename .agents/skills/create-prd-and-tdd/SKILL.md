@@ -22,9 +22,16 @@ Pick the mode, then read and follow its file:
   and skills in the public workflow-lab repo; private workflows in their private repo. There, the
   templates and `standards/` linked from the mode files are under `workflow-lab/`. In the `gh api`
   commands, `<owner>/<repo>` is that repo, not the one you're working in.
+- **Public or private is the user's call.** Ask about each new workflow unless they've said; don't
+  infer it from the folder you're in. If it's still unclear, treat it as private: a public issue
+  can't be fully taken back.
 - **Features that span both repos.** A task for shared code goes in the public repo, with nothing
   private in it. The private feature issue mentions it by URL; don't link it as a sub-issue or
-  `blocked_by`, so no public issue points to a private one.
+  `blocked_by`, so no public issue points to a private one. Each private task that needs the shared
+  code says so in its Scope: `**Needs:** <public issue URL>, merged and the submodule updated`.
+- **Keep private details out of shared code.** Make a public component generic, and leave the private
+  parts, such as sources, prompts and business rules, in the private workflow. If it can't be made
+  generic, keep the code in the workflow.
 - **Issues in the public repo are public.** Before each checkpoint there, point out anything that
   looks confidential.
 - **Be brief.** Leave out anything that wouldn't change what gets built.

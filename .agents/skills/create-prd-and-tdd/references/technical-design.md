@@ -44,8 +44,8 @@ together cover every PRD requirement.
 
 ## 4. Checkpoint: approve the plan
 
-Show the design and a table of tasks: title, skill, and what each depends on. Revise until the user
-approves both.
+Show the design and a table of tasks: title, repo (public or private), skill, and what each depends
+on. Revise until the user approves both.
 
 ## 5. Create the issues
 
