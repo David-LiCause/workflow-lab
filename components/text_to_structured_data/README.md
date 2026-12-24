@@ -129,7 +129,7 @@ from components.text_to_structured_data import (
     TextToStructuredDataInput,
     text_to_structured_data,
 )
-from metrics import Metrics
+from components.metrics import Metrics
 
 
 class State(TypedDict, total=False):

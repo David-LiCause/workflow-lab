@@ -3,7 +3,7 @@
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from metrics import Metrics, Result
+from components.metrics import Metrics, Result
 
 
 class Out(BaseModel):

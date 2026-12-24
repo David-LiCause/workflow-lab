@@ -51,7 +51,7 @@ def text_to_structured_data(
   can be a cache key, a tool schema and an eval case.
 - **Other parameters are keyword-only and typed**: clients (`llm: LLM`) and other objects that
   aren't data, such as a model class. Workflows pass real clients; tests pass fakes.
-- **Returns `Result[Output]`** from `metrics`: the output (a Pydantic model of plain
+- **Returns `Result[Output]`** from `components.metrics`: the output (a Pydantic model of plain
   data) plus `Metrics`.
 - **Every field of the input and output models has a description.**
 - **Errors:** expected failures (a rejected row, a blocked page) are part of the output. Unexpected

@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 from pydantic import BaseModel
 
+from components.metrics import Metrics, Result
 from components.web_scraper import WebScraperOutput
 from healthtech_news_events import context as context_module
 from healthtech_news_events.collect import nodes as nodes_module
@@ -18,7 +19,6 @@ from healthtech_news_events.context import (
     Context,
 )
 from healthtech_news_events.models import EVENTS_TABLE, REVIEW_QUEUE_TABLE, Event, ReviewItem
-from metrics import Metrics, Result
 
 DAY1, DAY2 = date(2026, 11, 25), date(2026, 12, 1)
 FUNDING = {

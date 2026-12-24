@@ -9,12 +9,12 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 
+from components.metrics import Metrics
 from components.text_to_structured_data import (
     TextToStructuredDataInput,
     text_to_structured_data,
 )
 from components.web_scraper import WebScraperInput, web_scraper
-from metrics import Metrics
 
 from ..context import USER_AGENT, Context, get_context
 from ..models import (
