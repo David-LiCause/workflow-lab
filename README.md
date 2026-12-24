@@ -19,6 +19,7 @@ data/         # git-ignored: workflow data from local runs (see "Workflow data")
 | [`clients/`, `components/`](#clients-and-components) | Done | Plain Python with no LangGraph imports, so they can be reused and tested on their own |
 | [`workflows/health-ai-research-digest`](workflows/health-ai-research-digest/README.md) | In progress | Weekly digest of new health AI research: fetches arXiv papers, structures each abstract with an LLM, and writes a summary by clinical area |
 | [`workflows/healthtech-news-events`](workflows/healthtech-news-events/README.md) | Done | Tracks health tech industry news (funding rounds, acquisitions, IPOs, layoffs) scraped from news sites into a database |
+| [`workflows/irl-events-digest`](workflows/irl-events-digest/README.md) | In progress | Collects the next 7 days of events from 12 Boston-area calendars into a database; the email comes later |
 | [`apps/`](apps/README.md) | In progress | Read-only web app: each workflow's results (dashboards, tables, graph) and the component catalog. Runs come later; until then, use LangGraph Studio (see "View and debug workflows") |
 
 Each folder under `workflows/` and `apps/` is a uv workspace member with its own

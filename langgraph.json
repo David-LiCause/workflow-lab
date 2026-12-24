@@ -3,11 +3,13 @@
   "python_version": "3.12",
   "dependencies": [
     "./workflows/health-ai-research-digest",
-    "./workflows/healthtech-news-events"
+    "./workflows/healthtech-news-events",
+    "./workflows/irl-events-digest"
   ],
   "graphs": {
     "health_ai_digest": "health_ai_research_digest.digest.graph:graph",
-    "healthtech_news_collect": "healthtech_news_events.collect.graph:graph"
+    "healthtech_news_collect": "healthtech_news_events.collect.graph:graph",
+    "irl_events_digest": "irl_events_digest.digest.graph:graph"
   },
   "env": ".env"
 }
