@@ -2,6 +2,8 @@
 
 Run: `make conformance-test`. Each test runs once per project under workflows/; a failure names
 the project and what to fix. README and test-file helpers are shared with test_components.py.
+
+To check another repo's workflows, set WORKFLOW_ROOT to its root (see standards/docs/workflow.md).
 """
 
 from __future__ import annotations
@@ -26,8 +28,9 @@ def _load(name: str) -> ModuleType:
 interface = _load("workflow_interface")
 shared = _load("test_components")  # README parsing and test-file helpers
 
-ROOT = interface.ROOT
-TEMPLATE_README = ROOT / "standards/templates/workflow/{{project}}/README.md.jinja"
+TEMPLATE_README = (
+    interface.STANDARDS_ROOT / "standards/templates/workflow/{{project}}/README.md.jinja"
+)
 REQUIRED_SECTIONS = [
     title for title, _ in shared.sections(shared.split_header(TEMPLATE_README.read_text())[1])
 ]

@@ -67,6 +67,22 @@ uv run python standards/conformance-tests/workflow_interface.py
 
 The conformance tests fail when it is out of date.
 
+### Checking another repo's workflows
+
+A repo that includes this one as a Git submodule (for example, a private repo of workflows) can
+run the same checks on its own `workflows/` and `langgraph.json`. Set `WORKFLOW_ROOT` to its root
+and run the tests from there, so its workflow packages can be imported:
+
+```bash
+WORKFLOW_ROOT=. uv run pytest workflow-lab/standards/conformance-tests/test_workflows.py -q
+WORKFLOW_ROOT=. uv run python workflow-lab/standards/conformance-tests/workflow_interface.py
+```
+
+`workflow-lab/` is the submodule's path. The standards and README template still come from the
+submodule. `langgraph.json` paths are relative to that repo, so each project is listed as
+`./workflows/<project>`, beside any other entries it needs. Left unset, `WORKFLOW_ROOT` is this
+repo.
+
 ## Layout
 
 ```
