@@ -22,4 +22,4 @@ conformance-tests/  # checks that components, clients and workflows follow the s
 | --- | --- |
 | [`conformance-tests/component_interface.py`](conformance-tests/component_interface.py) | Checks a component's entry point and writes its README Interface section: `uv run python standards/conformance-tests/component_interface.py` |
 | [`conformance-tests/client_interface.py`](conformance-tests/client_interface.py) | Checks a client's class and writes its README Interface section: `uv run python standards/conformance-tests/client_interface.py` |
-| [`conformance-tests/workflow_interface.py`](conformance-tests/workflow_interface.py) | Checks a workflow project's `Context`, graphs and tables, and writes its README Interface section: `uv run python standards/conformance-tests/workflow_interface.py` |
+| [`conformance-tests/workflow_interface.py`](conformance-tests/workflow_interface.py) | Checks a workflow project's `Context`, graphs and tables, and writes its README Interface section: `uv run python standards/conformance-tests/workflow_interface.py`. Set `WORKFLOW_ROOT` to check another repo's workflows ([`docs/workflow.md`](docs/workflow.md)) |

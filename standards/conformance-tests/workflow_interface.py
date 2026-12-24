@@ -11,6 +11,10 @@ README's Interface section from them (``render``), between two markers.
 
 Write every workflow README: ``uv run python standards/conformance-tests/workflow_interface.py``.
 The conformance tests use the same functions and fail when a README is out of date.
+
+To check another repo's workflows (one that includes this repo as a submodule), set
+``WORKFLOW_ROOT`` to that repo's root, the folder holding its ``workflows/`` and
+``langgraph.json``. Left unset, it is this repo.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ import importlib.util
 import inspect
 import json
 import operator
+import os
 import typing
 from pathlib import Path
 from types import ModuleType
@@ -37,7 +42,25 @@ _component = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_component)
 type_name = _component.type_name
 
-ROOT = Path(__file__).resolve().parents[2]
+# STANDARDS_ROOT is this repo, which holds the standards and templates. ROOT is the repo whose
+# workflows are checked: this one, unless WORKFLOW_ROOT names another.
+STANDARDS_ROOT = Path(__file__).resolve().parents[2]
+
+
+def workflow_root(value: str | None = None) -> Path:
+    """The repo whose workflows are checked: ``value`` (``WORKFLOW_ROOT`` by default), or this
+    repo when it's unset. Fails when the folder has no ``workflows/`` or ``langgraph.json``."""
+    value = os.environ.get("WORKFLOW_ROOT") if value is None else value
+    if not value:
+        return STANDARDS_ROOT
+    root = Path(value).expanduser().resolve()
+    missing = [n for n in ("workflows", "langgraph.json") if not (root / n).exists()]
+    if missing:
+        raise FileNotFoundError(f"WORKFLOW_ROOT={value}: {root} has no {' or '.join(missing)}")
+    return root
+
+
+ROOT = workflow_root()
 WORKFLOWS_DIR = ROOT / "workflows"
 START = "<!-- interface:start (generated: standards/conformance-tests/workflow_interface.py) -->"
 END = "<!-- interface:end -->"
