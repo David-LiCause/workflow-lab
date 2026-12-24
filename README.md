@@ -120,6 +120,8 @@ uv run pytest                    # unit tests (integration: add -m integration)
 uv run ruff check . && uv run ruff format .
 ```
 
+Testing details are in the [workflow-lab package README](packages/workflow-lab/README.md#testing).
+
 ### Pull request checks
 
 | Workflow | Runs | Does |
@@ -128,5 +130,13 @@ uv run ruff check . && uv run ruff format .
 | [`standards-gate.yml`](.github/workflows/standards-gate.yml) | Every pull request to `main` | Waits for manual approval when `standards/` or `.github/` changes |
 | [`integration.yml`](.github/workflows/integration.yml) | By hand, from the Actions tab | Integration tests, which call live and paid services |
 
-New components are built with the `new-component` skill (`.agents/skills/`). Testing details are
-in the [workflow-lab package README](packages/workflow-lab/README.md#testing).
+### Skills
+
+Work on this repo goes through these skills (`.agents/skills/`). Clients are created by hand, from
+their [template](standards/templates/client/README.md).
+
+| Skill | Does |
+| --- | --- |
+| `scope-feature` | Turns an idea into a PRD, then a technical design and GitHub issues |
+| `create-component`, `create-workflow` | Build a new one from its template, tests first |
+| `revise-component`, `revise-workflow` | Change what one does, or improve its eval results |
