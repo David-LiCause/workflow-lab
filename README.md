@@ -194,7 +194,7 @@ their [template](standards/templates/client/README.md).
 
 | Skill | Does |
 | --- | --- |
-| `scope-feature` | Turns an idea into a PRD, then a technical design and GitHub issues |
+| `create-prd-and-tdd` | Turns an idea into a PRD, then a technical design doc (TDD) and GitHub issues |
 | `create-component`, `create-workflow` | Build a new one from its template, tests first |
 | `revise-component`, `revise-workflow` | Change what one does, or improve its eval results |
 | `build-next-issue` | Runs daily: builds the oldest `[AI]` issue and opens a pull request for it |

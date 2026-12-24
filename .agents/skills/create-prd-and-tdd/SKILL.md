@@ -1,9 +1,9 @@
 ---
-name: scope-feature
-description: Scope a new product idea or feature for workflow-lab, by interviewing the user and writing a PRD, or by turning an approved PRD into a technical design and GitHub issues. Use when the user wants to scope, plan or break down new work.
+name: create-prd-and-tdd
+description: Create a PRD and a technical design doc (TDD) for a workflow-lab feature, saved as GitHub issues. Interviews the user to write the PRD, then turns an approved PRD into a TDD and task issues. Use when the user wants to scope, plan or break down new work.
 ---
 
-# Scope feature
+# Create PRD and TDD
 
 Turn an idea into GitHub issues that are each ready to build. This skill plans; it doesn't write code.
 
@@ -12,7 +12,7 @@ Pick the mode, then read and follow its file:
 | Mode | Use when | File |
 | --- | --- | --- |
 | **1. PRD** | There's no approved PRD yet | [`references/prd.md`](references/prd.md) |
-| **2. Technical design** | The user names a feature issue marked `Status: Approved` | [`references/technical-design.md`](references/technical-design.md) |
+| **2. Technical design doc (TDD)** | The user names a feature issue marked `Status: Approved` | [`references/technical-design.md`](references/technical-design.md) |
 
 ## Rules
 
