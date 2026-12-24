@@ -64,7 +64,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 # marimo writes every SQL cell as an f-string, even without placeholders.
-"notebooks/*" = ["F541"]
+"dev/notebooks/*" = ["F541"]
 
 [dependency-groups]
 dev = [

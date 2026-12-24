@@ -34,7 +34,7 @@ def _(mo):
 
     from dotenv import load_dotenv
 
-    ROOT = mo.notebook_dir().parent  # workspace root
+    ROOT = mo.notebook_dir().parent.parent  # workspace root (this file is in dev/notebooks/)
     load_dotenv(ROOT / ".env")
 
     def _name(text: str) -> str:
