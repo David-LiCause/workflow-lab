@@ -10,7 +10,7 @@ clients/      # shared connections to outside systems: database, LLM, file stora
 components/   # reusable functions that workflow nodes call, plus metrics.py (Result, Metrics)
 workflows/    # LangGraph workflows built from the components, one package per project
 apps/         # web app: workflow results and component catalog (see apps/README.md)
-notebooks/    # marimo notebooks for querying workflow data
+dev/          # developer tools: marimo notebooks for querying workflow data (dev/notebooks/)
 data/         # git-ignored: workflow data from local runs (see "Workflow data")
 ```
 
@@ -101,7 +101,7 @@ make app                        # API on :8000, web app on http://127.0.0.1:5173
 ## Query workflow data
 
 ```bash
-make notebook      # opens notebooks/explore.py in marimo
+make notebook      # opens dev/notebooks/explore.py in marimo
 ```
 
 The notebook attaches every workflow's database read-only to marimo's built-in DuckDB engine,

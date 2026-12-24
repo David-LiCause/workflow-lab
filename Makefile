@@ -13,8 +13,8 @@ app: ## Start the workflow-lab app (http://127.0.0.1:5173)
 studio: ## Start LangGraph Studio for the graphs in langgraph.json (http://127.0.0.1:2024)
 	uv run langgraph dev --allow-blocking
 
-notebook: ## Open the marimo notebook for querying every workflow's data (notebooks/explore.py)
-	uv run marimo edit notebooks/explore.py
+notebook: ## Open the marimo notebook for querying every workflow's data (dev/notebooks/explore.py)
+	uv run marimo edit dev/notebooks/explore.py
 
 conformance-test: ## Check every component, client and workflow against the standards (standards/conformance-tests)
 	uv run pytest standards/conformance-tests -q --tb=line
