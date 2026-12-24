@@ -1,8 +1,48 @@
-# Workspace root: not a package itself. Members are listed below; each has its own pyproject.toml.
+# Workspace root, and the project that installs clients/, components/ and metrics.py, so
+# `from clients.llm import LLM` works from any folder. It's never published.
+# Workspace members are listed below; each has its own pyproject.toml.
 # Set up everything with: uv sync --all-packages
 
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "workflow-lab"
+version = "0.1.0"
+description = "Reusable clients and components for agentic workflows."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+# What each client or component needs. Workflows pick theirs, e.g. "workflow-lab[db,llm]".
+[project.optional-dependencies]
+storage = [
+    "fsspec>=2026.9.0",
+]
+db = [
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.9",
+]
+llm = [
+    "anthropic>=2.14.0",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+]
+scraper = [
+    "crawl4ai>=0.8.7",
+    "httpx>=0.28.1",
+]
+
+[tool.setuptools]
+py-modules = ["metrics"]
+
+[tool.setuptools.packages.find]
+include = ["clients*", "components*"]
+exclude = ["*.tests", "*.tests.*", "*.evals", "*.evals.*"]
+
 [tool.uv.workspace]
-members = ["packages/*", "workflows/*", "apps/*"]
+members = ["workflows/*", "apps/*"]
 # apps/web is a Node project (package.json), not a Python member.
 exclude = ["apps/web"]
 
@@ -10,8 +50,8 @@ exclude = ["apps/web"]
 workflow-lab = { workspace = true }
 
 [tool.pytest.ini_options]
-# packages/*/src: components keep their tests in their own folder (tests/unit, tests/integration).
-testpaths = ["packages/*/tests", "packages/*/src", "workflows/*/tests", "apps/*/tests"]
+# Clients and components keep their tests in their own folder (tests/unit, tests/integration).
+testpaths = ["tests", "clients", "components", "workflows/*/tests", "apps/*/tests"]
 # importlib mode lets members have test files with the same name.
 addopts = "-m 'not integration' --import-mode=importlib"  # run them with: pytest -m integration
 markers = ["integration: calls a real external service or browser; deselected by default"]
@@ -20,7 +60,7 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
-src = ["packages/*/src", "packages/*/tests", "workflows/*/src", "apps/*/src"]
+src = [".", "workflows/*/src", "apps/*/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

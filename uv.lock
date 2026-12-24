@@ -16,21 +16,6 @@ members = [
     "workflow-lab-api",
 ]
 
-[manifest.dependency-groups]
-dev = [
-    { name = "duckdb", specifier = ">=2.0.1" },
-    { name = "langgraph-cli", extras = ["inmem"], specifier = ">=0.4.43" },
-    { name = "marimo", specifier = ">=0.26.0" },
-    { name = "polars", specifier = ">=2.2.0" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "pytest-asyncio", specifier = ">=1.5.0" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "ruff", specifier = ">=0.6" },
-    { name = "sqlglot", specifier = ">=30.35.0" },
-    { name = "workflow-lab", extras = ["db", "llm", "scraper", "storage"], editable = "packages/workflow-lab" },
-]
-
 [[package]]
 name = "agent-detector"
 version = "2.0.0"
@@ -1473,7 +1458,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.2.24" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "workflow-lab", extras = ["db", "llm", "storage"], editable = "packages/workflow-lab" },
+    { name = "workflow-lab", extras = ["db", "llm", "storage"], editable = "." },
 ]
 
 [[package]]
@@ -1494,7 +1479,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "pyyaml", specifier = ">=6.0.4" },
-    { name = "workflow-lab", extras = ["db", "llm", "scraper", "storage"], editable = "packages/workflow-lab" },
+    { name = "workflow-lab", extras = ["db", "llm", "scraper", "storage"], editable = "." },
 ]
 
 [[package]]
@@ -1513,7 +1498,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.2.24" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "workflow-lab", extras = ["db", "llm", "scraper", "storage"], editable = "packages/workflow-lab" },
+    { name = "workflow-lab", extras = ["db", "llm", "scraper", "storage"], editable = "." },
 ]
 
 [[package]]
@@ -5207,7 +5192,7 @@ wheels = [
 [[package]]
 name = "workflow-lab"
 version = "0.1.0"
-source = { editable = "packages/workflow-lab" }
+source = { editable = "." }
 
 [package.optional-dependencies]
 db = [
@@ -5227,6 +5212,21 @@ storage = [
     { name = "fsspec" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "duckdb" },
+    { name = "langgraph-cli", extra = ["inmem"] },
+    { name = "marimo" },
+    { name = "polars" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "python-dotenv" },
+    { name = "ruff" },
+    { name = "sqlglot" },
+    { name = "workflow-lab", extra = ["db", "llm", "scraper", "storage"] },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "anthropic", marker = "extra == 'llm'", specifier = ">=2.14.0" },
@@ -5239,6 +5239,21 @@ requires-dist = [
     { name = "sqlalchemy", marker = "extra == 'db'", specifier = ">=2.1.9" },
 ]
 provides-extras = ["storage", "db", "llm", "scraper"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "duckdb", specifier = ">=2.0.1" },
+    { name = "langgraph-cli", extras = ["inmem"], specifier = ">=0.4.43" },
+    { name = "marimo", specifier = ">=0.26.0" },
+    { name = "polars", specifier = ">=2.2.0" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "pytest-asyncio", specifier = ">=1.5.0" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "ruff", specifier = ">=0.6" },
+    { name = "sqlglot", specifier = ">=30.35.0" },
+    { name = "workflow-lab", extras = ["db", "llm", "scraper", "storage"], editable = "." },
+]
 
 [[package]]
 name = "workflow-lab-api"
@@ -5260,7 +5275,7 @@ requires-dist = [
     { name = "healthtech-market-landscape-boston", editable = "workflows/healthtech-market-landscape-boston" },
     { name = "healthtech-news-events", editable = "workflows/healthtech-news-events" },
     { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "workflow-lab", extras = ["db", "storage"], editable = "packages/workflow-lab" },
+    { name = "workflow-lab", extras = ["db", "storage"], editable = "." },
 ]
 
 [[package]]

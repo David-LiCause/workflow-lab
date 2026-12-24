@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-from workflow_lab.components.web_scraper import PageAction
+from components.web_scraper import PageAction
 
 VC_FIRMS_YAML = Path(__file__).with_name("vc_firms.yaml")
 

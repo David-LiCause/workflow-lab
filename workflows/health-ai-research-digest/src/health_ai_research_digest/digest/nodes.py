@@ -9,11 +9,11 @@ from xml.etree.ElementTree import ParseError
 import httpx
 from langgraph.runtime import Runtime
 
-from workflow_lab.components.text_to_structured_data import (
+from components.text_to_structured_data import (
     TextToStructuredDataInput,
     text_to_structured_data,
 )
-from workflow_lab.metrics import Metrics
+from metrics import Metrics
 
 from ..context import Context, get_context
 from ..models import PAPERS_TABLE, REVIEW_QUEUE_TABLE, PaperFindings, PaperRow, ReviewItem

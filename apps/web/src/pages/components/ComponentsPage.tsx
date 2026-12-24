@@ -37,7 +37,7 @@ function ComponentIndex() {
     <>
       <PageHead title="Components" count={count !== undefined && `${count} component${count === 1 ? "" : "s"}`} />
       <p className="mt-4 max-w-[65ch] text-sm/6 text-quiet">
-        Reusable pieces under <code className="font-mono text-[0.9em]">workflow_lab.components</code>. Open one for
+        Reusable pieces under <code className="font-mono text-[0.9em]">components</code>. Open one for
         its signatures, README, SPEC and evals.
       </p>
       {components.isPending && <Quiet>Loading components…</Quiet>}
@@ -78,7 +78,7 @@ function ComponentView({ name, tab }: { name: string; tab: Tab }) {
         <>
           <FactLine
             facts={[
-              `workflow_lab.components.${name}`,
+              `components.${name}`,
               component.data.extra ? (
                 <span>
                   extra <Tag>{component.data.extra}</Tag>

@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import pytest
 
+from components.web_scraper import WebScraperInput, web_scraper
 from healthtech_news_events.collect.cleaning import clean_markdown
 from healthtech_news_events.collect.nodes import MIN_CHARS
 from healthtech_news_events.collect.sources import SOURCES
 from healthtech_news_events.context import USER_AGENT
-from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
 
 pytestmark = pytest.mark.integration
 

@@ -1,4 +1,4 @@
-"""Components routes: the catalog of `workflow_lab.components` and each component's evals."""
+"""Components routes: the catalog of `components` and each component's evals."""
 
 from fastapi import APIRouter, HTTPException
 

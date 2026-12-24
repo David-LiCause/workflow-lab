@@ -17,7 +17,7 @@ import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
-COMPONENTS_DIR = ROOT / "packages/workflow-lab/src/workflow_lab/components"
+COMPONENTS_DIR = ROOT / "components"
 TEMPLATE_README = ROOT / "standards/templates/component/{{name}}/README.md.jinja"
 INTERFACE_TOOL = ROOT / "standards/conformance-tests/component_interface.py"
 
@@ -94,7 +94,7 @@ def header_of(name: str) -> Header:
 
 def entry_point_of(name: str) -> Any:
     """The component's one public function, or fail pointing at test_one_entry_point."""
-    module = importlib.import_module(f"workflow_lab.components.{name}")
+    module = importlib.import_module(f"components.{name}")
     functions = interface.entry_points(module)
     if len(functions) != 1:
         pytest.fail(f"{name}: no single entry point; see test_one_entry_point")
@@ -227,13 +227,13 @@ def test_public_api(name: str) -> None:
         for node in tree.body
     )
     assert has_all, f"{name}: __init__.py must define __all__"
-    module = importlib.import_module(f"workflow_lab.components.{name}")
+    module = importlib.import_module(f"components.{name}")
     missing = [n for n in module.__all__ if not hasattr(module, n)]
     assert not missing, f"{name}: __all__ lists names that don't exist: {missing}"
 
 
 def test_one_entry_point(name: str) -> None:
-    module = importlib.import_module(f"workflow_lab.components.{name}")
+    module = importlib.import_module(f"components.{name}")
     functions = [f.__name__ for f in interface.entry_points(module)]
     assert len(functions) == 1, (
         f"{name}: must export exactly one function, its entry point, in __all__. Found: "
@@ -247,7 +247,7 @@ def test_one_entry_point(name: str) -> None:
 
 def test_exports_are_models_or_errors(name: str) -> None:
     """Besides the entry point, __all__ holds only Pydantic models and exceptions."""
-    module = importlib.import_module(f"workflow_lab.components.{name}")
+    module = importlib.import_module(f"components.{name}")
     other = [
         export
         for export in module.__all__

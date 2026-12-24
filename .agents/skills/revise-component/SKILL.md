@@ -6,7 +6,7 @@ description: Revise an existing workflow-lab component, either to change its sco
 # Revise component
 
 Read [`component.md`](../../../standards/docs/component.md), then the component's README, code and
-tests. Find what uses it: `grep -rn "components.<name>" workflows packages apps`.
+tests. Find what uses it: `grep -rn "components.<name>" workflows components apps`.
 
 Pick one path. If the request needs both, finish the scope change first.
 
@@ -29,7 +29,7 @@ Pick one path. If the request needs both, finish the scope change first.
    first and agree them with the user. With no evals, agree another measure, such as success rate
    over a fixed list of pages.
 3. **Get a baseline.** Evals cost money, so ask before the first run and agree a budget:
-   `uv run --with pydantic-evals python -m workflow_lab.components.<name>.evals.eval_<name>`.
+   `uv run --with pydantic-evals python -m components.<name>.evals.eval_<name>`.
    Scores vary between runs, so run it about three times, and save the output outside the repo.
 4. **Change one thing at a time**, rerun the same cases, and keep only what helps.
 5. Stop at the target, the budget, or when changes stop helping.

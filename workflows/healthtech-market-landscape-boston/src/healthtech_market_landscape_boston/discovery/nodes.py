@@ -9,12 +9,12 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 
-from workflow_lab.components.text_to_structured_data import (
+from components.text_to_structured_data import (
     TextToStructuredDataInput,
     text_to_structured_data,
 )
-from workflow_lab.components.web_scraper import WebScraperInput, web_scraper
-from workflow_lab.metrics import Metrics
+from components.web_scraper import WebScraperInput, web_scraper
+from metrics import Metrics
 
 from ..context import USER_AGENT, Context, get_context
 from ..models import (

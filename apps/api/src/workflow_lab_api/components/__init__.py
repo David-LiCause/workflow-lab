@@ -1,1 +1,1 @@
-"""Component catalog: reads `workflow_lab.components` for the Components tab."""
+"""Component catalog: reads `components` for the Components tab."""

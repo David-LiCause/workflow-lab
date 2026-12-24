@@ -6,8 +6,9 @@ from them.
 ## Layout
 
 ```
-packages/     # reusable libraries
-  workflow-lab/   # components: LLM client, storage, database, text → structured data, web scraping
+clients/      # shared connections to outside systems: database, LLM, file storage
+components/   # reusable functions that workflow nodes call
+metrics.py    # Result and Metrics, returned by every component
 workflows/    # LangGraph workflows built from the components, one package per project
 apps/         # web app: workflow results and component catalog (see apps/README.md)
 notebooks/    # marimo notebooks for querying workflow data
@@ -16,14 +17,36 @@ data/         # git-ignored: workflow data from local runs (see "Workflow data")
 
 | Part | Status | What it holds |
 | --- | --- | --- |
-| [`packages/workflow-lab`](packages/workflow-lab/README.md) | Done | Plain-Python components with no LangGraph imports; installable on its own with optional extras |
+| [`clients/`, `components/`](#clients-and-components) | Done | Plain Python with no LangGraph imports, so they can be reused and tested on their own |
 | [`workflows/health-ai-research-digest`](workflows/health-ai-research-digest/README.md) | In progress | Weekly digest of new health AI research: fetches arXiv papers, structures each abstract with an LLM, and writes a summary by clinical area |
 | [`workflows/healthtech-news-events`](workflows/healthtech-news-events/README.md) | Done | Tracks health tech industry news (funding rounds, acquisitions, IPOs, layoffs) scraped from news sites into a database |
 | [`workflows/healthtech-market-landscape-boston`](workflows/healthtech-market-landscape-boston/README.md) | In progress | Maps the Boston healthcare and health tech ecosystem: extracts organizations from research reports and merges them into one deduplicated table |
 | [`apps/`](apps/README.md) | In progress | Read-only web app: each workflow's results (dashboards, tables, graph) and the component catalog. Runs come later; until then, use LangGraph Studio (see "View and debug workflows") |
 
-Each folder under `packages/`, `workflows/` and `apps/` is a uv workspace member with its own
+Each folder under `workflows/` and `apps/` is a uv workspace member with its own
 `pyproject.toml` (except `apps/web`, a Node project). Adding one is just creating the folder; they share one `uv.lock` and `.env`.
+
+## Clients and components
+
+### Clients
+
+| Client | What it does | Extra |
+| --- | --- | --- |
+| [`database`](clients/database/README.md) | Store and read Pydantic rows in a SQL database: SQLite now, Postgres later by changing the URL | `db` |
+| [`llm`](clients/llm/README.md) | Claude through the Anthropic API: text and structured replies | `llm` |
+| [`storage`](clients/storage/README.md) | Read, write and list files under one root: local path now, `s3://` / `gs://` later | `storage` |
+
+### Components
+
+| Component | What it does | Extra |
+| --- | --- | --- |
+| [`text_to_structured_data`](components/text_to_structured_data/README.md) | Turn Markdown or plain text into validated Pydantic rows with an LLM; bad or low-confidence rows are returned as rejected, with the reason | `llm` |
+| [`web_scraper`](components/web_scraper/README.md) | Fetch a page (including JavaScript-rendered content) as Markdown, HTML or a screenshot; escalates from a local browser (Crawl4AI) to Bright Data when blocked | `scraper` |
+
+Import them by folder from anywhere in the workspace, e.g. `from clients.llm import LLM`. This works
+because `uv sync` installs the root project, which is only for local use and is never published. The
+extras are in the root `pyproject.toml`; each workflow lists the ones it needs, e.g.
+`workflow-lab[db,llm]`.
 
 ## Workflows
 
@@ -45,7 +68,7 @@ workflows/<project>/
 - Nodes get their services from LangGraph's runtime context (`runtime.context`), not globals, so
   tests point them at temp folders.
 - Run a workflow from the workspace root: `uv run python -m <package>.<workflow>`.
-- Code that becomes useful across projects moves into `packages/workflow-lab`.
+- Code that becomes useful across projects moves into `components/` or `clients/`.
 
 ## View and debug workflows
 
@@ -120,7 +143,43 @@ uv run pytest                    # unit tests (integration: add -m integration)
 uv run ruff check . && uv run ruff format .
 ```
 
-Testing details are in the [workflow-lab package README](packages/workflow-lab/README.md#testing).
+### Testing
+
+| Tier | Where | Runs | Needs |
+| --- | --- | --- | --- |
+| Unit | `{components,clients}/<name>/tests/unit/` | By default | Nothing: fakes, temp files, local SQLite |
+| Integration | `{components,clients}/<name>/tests/integration/` | Only with `-m integration` | Real services and keys from `.env` |
+
+```bash
+uv run pytest                                      # unit only (default)
+uv run pytest -m integration                       # all integration tests
+uv run pytest -m integration clients/database   # one client
+```
+
+- Copy the root `.env.example` to `.env` (workspace root) and fill in what you need.
+- `ANTHROPIC_API_KEY` is optional locally: if you are signed in with `ant auth login`, the
+  Anthropic SDK uses that sign-in. Set the key for unattended runs (CI or cloud jobs). Claude tests
+  use the `require_anthropic_credentials` fixture, which **fails** if neither is available.
+- Other integration tests call `require_env("VAR")` (from `conftest.py`), which **fails** the test
+  when a variable is missing, so an unrun test is visible.
+- Use dedicated test resources, unique names or prefixes per run, and clean up afterwards.
+
+#### Local Postgres for `database` integration tests
+
+```bash
+docker run -d --rm --name workflow-lab-test-db -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=workflow_lab_test -p 5432:5432 postgres:17
+```
+
+Then put this in `.env` and run
+`uv run pytest -m integration clients/database`:
+
+```
+TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/workflow_lab_test
+```
+
+Stop it with `docker stop workflow-lab-test-db` (`--rm` deletes the container). The tests
+create `it_*` tables with a random suffix and drop them afterwards.
 
 ### Pull request checks
 

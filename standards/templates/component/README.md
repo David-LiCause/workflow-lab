@@ -1,8 +1,8 @@
 # Component template
 
-Starter files for a new component in `packages/workflow-lab`. Everything for one component lives
+Starter files for a new component. Everything for one component lives
 in one folder: code, README, tests and evals. The folder goes in
-`packages/workflow-lab/src/workflow_lab/components/`. The `create-component` skill copies from here.
+`components/`. The `create-component` skill copies from here.
 
 ```
 {{name}}/
@@ -35,7 +35,7 @@ The component `README.md` has a header and these sections:
 
 ## Using it
 
-1. Copy `{{name}}/` into `packages/workflow-lab/src/workflow_lab/components/`.
+1. Copy `{{name}}/` into `components/`.
 2. Replace the placeholders in file names and contents, and drop the `.jinja` suffix.
 3. Fill in every `TODO`. Give every model field a description.
 4. Keep `tests/integration/` only when `requires_integration_tests: true`, and `evals/` only

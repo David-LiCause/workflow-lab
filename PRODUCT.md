@@ -13,7 +13,7 @@ web
 
 ## Product Purpose
 
-workflow-lab is a workspace for building agentic workflows: reusable components (`packages/workflow-lab`) and LangGraph workflows built from them (`workflows/`). The web app (`apps/web`, with the read-only API in `apps/api`) is its single workbench: one place to inspect components, check workflow output, understand and debug workflows, and eventually assemble new ones. Success is the builder answering "what does this do, did it work, and why" without leaving the app or reading code.
+workflow-lab is a workspace for building agentic workflows: reusable clients and components (`clients/`, `components/`) and LangGraph workflows built from them (`workflows/`). The web app (`apps/web`, with the read-only API in `apps/api`) is its single workbench: one place to inspect components, check workflow output, understand and debug workflows, and eventually assemble new ones. Success is the builder answering "what does this do, did it work, and why" without leaving the app or reading code.
 
 ## Positioning
 

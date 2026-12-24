@@ -1,4 +1,4 @@
-"""Read the component catalog from `workflow_lab.components`.
+"""Read the component catalog from `components`.
 
 Each component is a subpackage. Its summary and extra come from its `README.md`, its rules from
 `SPEC.md`, and its signatures from the names it exports (`__all__`), read with `inspect`.
@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import ForwardRef
 
-import workflow_lab.components as components_pkg
+import components as components_pkg
 from workflow_lab_api.contracts.components import ComponentDetail, ComponentSummary, Signature
 
 log = logging.getLogger(__name__)
@@ -22,7 +22,7 @@ _HEADER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 
 
 def component_names() -> list[str]:
-    """Subpackages of `workflow_lab.components`, sorted."""
+    """Subpackages of `components`, sorted."""
     return sorted(m.name for m in pkgutil.iter_modules(components_pkg.__path__) if m.ispkg)
 
 

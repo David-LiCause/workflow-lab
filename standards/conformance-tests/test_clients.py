@@ -16,7 +16,7 @@ import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
-CLIENTS_DIR = ROOT / "packages/workflow-lab/src/workflow_lab/clients"
+CLIENTS_DIR = ROOT / "clients"
 TEMPLATE_README = ROOT / "standards/templates/client/{{name}}/README.md.jinja"
 HERE = Path(__file__).parent
 
@@ -55,7 +55,7 @@ def client_dir(name: str) -> Path:
 
 
 def module_of(name: str) -> ModuleType:
-    return importlib.import_module(f"workflow_lab.clients.{name}")
+    return importlib.import_module(f"clients.{name}")
 
 
 def header_of(name: str) -> Header:

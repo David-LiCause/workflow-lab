@@ -17,7 +17,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
-from workflow_lab.clients.database.database import normalize_url
+from clients.database.database import normalize_url
 from workflow_lab_api.contracts.workflows import ColumnInfo, TableInfo
 
 

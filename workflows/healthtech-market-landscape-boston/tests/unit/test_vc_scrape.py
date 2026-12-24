@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 from pydantic import BaseModel
 
+from components.web_scraper import PageAction, WebScraperOutput
 from healthtech_market_landscape_boston import context as context_module
 from healthtech_market_landscape_boston.context import Context
 from healthtech_market_landscape_boston.discovery import nodes as nodes_module
@@ -21,8 +22,7 @@ from healthtech_market_landscape_boston.models import (
     ExtractedVC,
     ReviewItem,
 )
-from workflow_lab.components.web_scraper import PageAction, WebScraperOutput
-from workflow_lab.metrics import Metrics, Result
+from metrics import Metrics, Result
 
 DAY1, DAY2 = date(2026, 11, 25), date(2026, 12, 1)
 
