@@ -1,6 +1,7 @@
 ---
 name: Feature
 about: A product idea or feature. Its tasks are added as sub-issues.
+title: "[Human] "
 ---
 
 **Status:** Draft <!-- Draft or Approved -->

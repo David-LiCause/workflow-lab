@@ -12,6 +12,10 @@ name: Standards gate
 on:
   pull_request_target:
     branches: [main]
+    # `edited` covers a stacked pull request being re-pointed to main when the one below it merges.
+    # It also fires on title and description edits. Don't skip those: a skipped job counts as
+    # passing, so an edit could clear the gate. They rerun it, and need approval again.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   pull-requests: read
@@ -35,7 +39,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
-          PROTECTED: ^(standards|\.github)/
+          PROTECTED: ^(standards|\.github|\.agents|\.claude)/
         run: |
           set -euo pipefail
           # previous_filename: moving a file out of a protected folder counts too.

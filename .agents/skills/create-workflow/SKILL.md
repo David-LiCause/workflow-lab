@@ -12,6 +12,9 @@ skill is the order to work in.
 In a repo that includes workflow-lab as a submodule, such as `workflow-lab-private`, the files
 linked here are under `workflow-lab/`, for example `workflow-lab/standards/docs/workflow.md`.
 
+When [`build-next-issue`](../build-next-issue/SKILL.md) runs this skill, nobody is there to answer:
+follow its "Working unattended" rules wherever this one says to ask, agree or wait.
+
 ## 1. Agree the scope
 
 Start from the task issue if there is one, and ask only about what's missing:

@@ -11,6 +11,9 @@ and tests.
 In a repo that includes workflow-lab as a submodule, such as `workflow-lab-private`, the files
 linked here are under `workflow-lab/`, for example `workflow-lab/standards/docs/workflow.md`.
 
+When [`build-next-issue`](../build-next-issue/SKILL.md) runs this skill, nobody is there to answer:
+follow its "Working unattended" rules wherever this one says to ask, agree or wait.
+
 Pick one path. If the request needs both, finish the scope change first.
 
 | Path | Use when | Inputs and tables |

@@ -184,7 +184,7 @@ create `it_*` tables with a random suffix and drop them afterwards.
 | Workflow | Runs | Does |
 | --- | --- | --- |
 | [`ci.yml`](.github/workflows/ci.yml) | Every pull request | Lint, unit tests, conformance tests |
-| [`standards-gate.yml`](.github/workflows/standards-gate.yml) | Every pull request to `main` | Waits for manual approval when `standards/` or `.github/` changes |
+| [`standards-gate.yml`](.github/workflows/standards-gate.yml) | Every pull request to `main` | Waits for manual approval when `standards/`, `.github/`, `.agents/` or `.claude/` changes |
 | [`integration.yml`](.github/workflows/integration.yml) | By hand, from the Actions tab | Integration tests, which call live and paid services |
 
 ### Skills
@@ -197,3 +197,9 @@ their [template](standards/templates/client/README.md).
 | `scope-feature` | Turns an idea into a PRD, then a technical design and GitHub issues |
 | `create-component`, `create-workflow` | Build a new one from its template, tests first |
 | `revise-component`, `revise-workflow` | Change what one does, or improve its eval results |
+| `build-next-issue` | Runs daily: builds the oldest `[AI]` issue and opens a pull request for it |
+
+Issue titles start with who does the work. `[AI]` means scoped and OK to build now; everything else
+is `[Human]`. The daily pull requests stack, each on the one before, so merge them from the bottom
+up with merge commits. If an issue gets a `blocked` label, answer the question in its comments and
+remove the label.
