@@ -26,7 +26,7 @@ from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
 import components as components_pkg
-from metrics import Result
+from components.metrics import Result
 
 START = "<!-- interface:start (generated: standards/conformance-tests/component_interface.py) -->"
 END = "<!-- interface:end -->"
@@ -85,7 +85,7 @@ def problems(fn: Any) -> list[str]:
     if untyped:
         found.append(f"keyword-only parameters need types: {untyped}")
     if output_model(fn) is None:
-        found.append("must return Result[<Output model>] from metrics")
+        found.append("must return Result[<Output model>] from components.metrics")
 
     for role, model in (("input", input_model(fn)), ("output", output_model(fn))):
         if model is None:

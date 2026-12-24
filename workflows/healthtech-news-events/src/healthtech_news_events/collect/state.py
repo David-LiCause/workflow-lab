@@ -3,7 +3,7 @@ from __future__ import annotations
 import operator
 from typing import Annotated, TypedDict
 
-from metrics import Metrics
+from components.metrics import Metrics
 
 from ..models import Event, ExtractedEvent, ReviewItem
 

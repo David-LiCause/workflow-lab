@@ -9,7 +9,7 @@ from collections.abc import Coroutine
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypeVar
 
-from metrics import Metrics, Result
+from components.metrics import Metrics, Result
 
 from .backends import BrightDataFetcher, Crawl4AIFetcher, Fetcher
 from .component_signature import WebScraperInput, WebScraperOutput

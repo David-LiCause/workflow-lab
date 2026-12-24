@@ -1,4 +1,4 @@
-# Workspace root, and the project that installs clients/, components/ and metrics.py, so
+# Workspace root, and the project that installs clients/ and components/, so
 # `from clients.llm import LLM` works from any folder. It's never published.
 # Workspace members are listed below; each has its own pyproject.toml.
 # Set up everything with: uv sync --all-packages
@@ -33,9 +33,6 @@ scraper = [
     "crawl4ai>=0.8.7",
     "httpx>=0.28.1",
 ]
-
-[tool.setuptools]
-py-modules = ["metrics"]
 
 [tool.setuptools.packages.find]
 include = ["clients*", "components*"]

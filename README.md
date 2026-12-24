@@ -7,8 +7,7 @@ from them.
 
 ```
 clients/      # shared connections to outside systems: database, LLM, file storage
-components/   # reusable functions that workflow nodes call
-metrics.py    # Result and Metrics, returned by every component
+components/   # reusable functions that workflow nodes call, plus metrics.py (Result, Metrics)
 workflows/    # LangGraph workflows built from the components, one package per project
 apps/         # web app: workflow results and component catalog (see apps/README.md)
 notebooks/    # marimo notebooks for querying workflow data

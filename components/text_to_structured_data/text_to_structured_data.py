@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from clients.llm import LLM, Message
+from components.metrics import Metrics, Result
 from components.text_to_structured_data.component_signature import (
     ExtractedRow,
     RejectedRow,
@@ -20,7 +21,6 @@ from components.text_to_structured_data.component_signature import (
     TextToStructuredDataInput,
     TextToStructuredDataOutput,
 )
-from metrics import Metrics, Result
 
 _CACHE_VERSION = 1
 _HEADING = re.compile(r"^\s{0,3}#{1,6}(\s|$)")
