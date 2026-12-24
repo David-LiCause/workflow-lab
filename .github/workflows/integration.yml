@@ -1,0 +1,45 @@
+# Integration tests, run by hand only: Actions > Integration tests > Run workflow.
+# They call live websites and paid services (Claude, Bright Data).
+# Repository secrets needed: ANTHROPIC_API_KEY, BRIGHTDATA_API_KEY, BRIGHTDATA_ZONE.
+name: Integration tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: Folder or file to test, e.g. workflows/healthtech-news-events. Blank runs all.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres: # the database client's tests; thrown away after the run
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: workflow_lab_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --all-packages --locked
+      - run: uv run --no-sync crawl4ai-setup # downloads Chromium
+      - name: Run integration tests
+        env:
+          TEST_PATH: ${{ inputs.path }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BRIGHTDATA_API_KEY: ${{ secrets.BRIGHTDATA_API_KEY }}
+          BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
+          TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/workflow_lab_test
+        run: uv run --no-sync pytest -m integration ${TEST_PATH:+"$TEST_PATH"}
