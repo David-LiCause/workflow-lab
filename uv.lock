@@ -10,7 +10,6 @@ resolution-markers = [
 [manifest]
 members = [
     "health-ai-research-digest",
-    "healthtech-market-landscape-boston",
     "healthtech-news-events",
     "workflow-lab",
     "workflow-lab-api",
@@ -1459,27 +1458,6 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "workflow-lab", extras = ["db", "llm", "storage"], editable = "." },
-]
-
-[[package]]
-name = "healthtech-market-landscape-boston"
-version = "0.1.0"
-source = { editable = "workflows/healthtech-market-landscape-boston" }
-dependencies = [
-    { name = "langgraph" },
-    { name = "pydantic" },
-    { name = "python-dotenv" },
-    { name = "pyyaml" },
-    { name = "workflow-lab", extra = ["db", "llm", "scraper", "storage"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "langgraph", specifier = ">=1.2.24" },
-    { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "pyyaml", specifier = ">=6.0.4" },
-    { name = "workflow-lab", extras = ["db", "llm", "scraper", "storage"], editable = "." },
 ]
 
 [[package]]
@@ -5262,7 +5240,6 @@ source = { editable = "apps/api" }
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "health-ai-research-digest" },
-    { name = "healthtech-market-landscape-boston" },
     { name = "healthtech-news-events" },
     { name = "pydantic" },
     { name = "workflow-lab", extra = ["db", "storage"] },
@@ -5272,7 +5249,6 @@ dependencies = [
 requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
     { name = "health-ai-research-digest", editable = "workflows/health-ai-research-digest" },
-    { name = "healthtech-market-landscape-boston", editable = "workflows/healthtech-market-landscape-boston" },
     { name = "healthtech-news-events", editable = "workflows/healthtech-news-events" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "workflow-lab", extras = ["db", "storage"], editable = "." },

@@ -104,27 +104,6 @@ DASHBOARDS: dict[str, list[Spec]] = {
             order_by="event_date",
         ),
     ],
-    "healthtech_discovery": [
-        Kpi("Companies", "companies"),
-        Kpi("Health tech", "companies", where={"archetype": "health_tech"}),
-        Kpi("Unclassified", "companies", where={"archetype": "unclassified"}),
-        Kpi("In review queue", "review_queue", detail="Rejected or low-confidence rows"),
-        CountBy("Companies by archetype", "companies", "archetype", label="Companies"),
-        CountBy(
-            "Companies by source",
-            "companies",
-            "sources",
-            label="Companies",
-            json_list=True,
-            top=15,
-        ),
-        Rows(
-            "Newest companies",
-            "companies",
-            ("name", "archetype", "website", "sources", "first_seen"),
-            order_by="first_seen",
-        ),
-    ],
     "health_ai_digest": [
         Kpi("Papers", "papers"),
         Kpi("Health AI papers", "papers", where={"is_health_ai": True}),
