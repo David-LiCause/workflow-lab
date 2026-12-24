@@ -18,5 +18,9 @@ Pick the mode, then read and follow its file:
 
 - **Two checkpoints.** Stop and wait for a clear yes before (1) saving the PRD as an issue, and
   (2) creating task issues. Silence, or an answer to a different question, isn't a yes.
-- **Issues are public.** Before each checkpoint, point out anything that looks confidential.
+- **Pick the repo.** File issues where the code will change: shared clients, components, standards
+  and skills in the public workflow-lab repo; private workflows in their private repo. There, the
+  templates and `standards/` linked from the mode files are under `workflow-lab/`.
+- **Issues in the public repo are public.** Before each checkpoint there, point out anything that
+  looks confidential.
 - **Be brief.** Leave out anything that wouldn't change what gets built.

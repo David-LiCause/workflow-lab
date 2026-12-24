@@ -9,6 +9,9 @@ Read [`component.md`](../../../standards/docs/component.md) and
 [`testing.md`](../../../standards/docs/testing.md) first. They define what a component must be;
 this skill is the order to work in.
 
+Components and clients live only in the public workflow-lab repo. In a repo that includes it as
+a submodule, stop and make the change in workflow-lab itself.
+
 ## 1. Agree the scope
 
 Start from the task issue if there is one, and ask only about what's missing: purpose, inputs,

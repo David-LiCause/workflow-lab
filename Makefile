@@ -1,4 +1,4 @@
-.PHONY: studio notebook app conformance-test
+.PHONY: studio notebook app conformance-test interface
 
 # API on :8000 (run from the workspace root, so workflow data paths resolve) and the web app on
 # :5173, which proxies /api to it. Ctrl-C stops both. First time: npm --prefix apps/web install
@@ -18,3 +18,8 @@ notebook: ## Open the marimo notebook for querying every workflow's data (notebo
 
 conformance-test: ## Check every component, client and workflow against the standards (standards/conformance-tests)
 	uv run pytest standards/conformance-tests -q --tb=line
+
+interface: ## Write the Interface section of every client, component and workflow README
+	uv run python standards/conformance-tests/client_interface.py
+	uv run python standards/conformance-tests/component_interface.py
+	uv run python standards/conformance-tests/workflow_interface.py

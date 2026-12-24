@@ -8,6 +8,9 @@ description: Revise an existing workflow-lab component, either to change its sco
 Read [`component.md`](../../../standards/docs/component.md), then the component's README, code and
 tests. Find what uses it: `grep -rn "components.<name>" workflows components apps`.
 
+Components and clients live only in the public workflow-lab repo. In a repo that includes it as
+a submodule, stop and make the change in workflow-lab itself.
+
 Pick one path. If the request needs both, finish the scope change first.
 
 | Path | Use when | Interface |
