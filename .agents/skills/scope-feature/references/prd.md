@@ -26,7 +26,7 @@ Once approved, write the body to a temporary file, using the template without it
 with `**Status:** Approved`. Then create the issue:
 
 ```bash
-gh api repos/{owner}/{repo}/issues -f title="<feature>" -F body=@<file> --jq .html_url
+gh api repos/<owner>/<repo>/issues -f title="<feature>" -F body=@<file> --jq .html_url
 ```
 
 Share the link, and ask whether to go on to the technical design.

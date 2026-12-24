@@ -41,16 +41,16 @@ approves both.
 ## 5. Create the issues
 
 1. Add the design to the feature issue's Technical design section. Change nothing else in it:
-   `gh api -X PATCH repos/{owner}/{repo}/issues/<feature> -F body=@<file>`
+   `gh api -X PATCH repos/<owner>/<repo>/issues/<feature> -F body=@<file>`
 2. Create each task in build order, from the
    [task template](../../../../.github/ISSUE_TEMPLATE/task.md) without its `---` header. Keep the
    `number` and `id` of each:
-   `gh api repos/{owner}/{repo}/issues -f title="<task>" -F body=@<file> --jq '.number, .id'`
+   `gh api repos/<owner>/<repo>/issues -f title="<task>" -F body=@<file> --jq '.number, .id'`
 3. Link each task to the feature, then to each task it depends on. Both take the `id`, not the
    number:
    ```bash
-   gh api repos/{owner}/{repo}/issues/<feature number>/sub_issues -F sub_issue_id=<task id>
-   gh api repos/{owner}/{repo}/issues/<task number>/dependencies/blocked_by -F issue_id=<other task id>
+   gh api repos/<owner>/<repo>/issues/<feature number>/sub_issues -F sub_issue_id=<task id>
+   gh api repos/<owner>/<repo>/issues/<task number>/dependencies/blocked_by -F issue_id=<other task id>
    ```
 
 If a step fails, check what already exists before retrying, so nothing is created twice. Finish
