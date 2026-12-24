@@ -12,6 +12,9 @@ this skill is the order to work in.
 Components and clients live only in the public workflow-lab repo. In a repo that includes it as
 a submodule, stop and make the change in workflow-lab itself.
 
+When [`build-next-issue`](../build-next-issue/SKILL.md) runs this skill, nobody is there to answer:
+follow its "Working unattended" rules wherever this one says to ask, agree or wait.
+
 ## 1. Agree the scope
 
 Start from the task issue if there is one, and ask only about what's missing: purpose, inputs,

@@ -11,6 +11,9 @@ tests. Find what uses it: `grep -rn "components.<name>" workflows components app
 Components and clients live only in the public workflow-lab repo. In a repo that includes it as
 a submodule, stop and make the change in workflow-lab itself.
 
+When [`build-next-issue`](../build-next-issue/SKILL.md) runs this skill, nobody is there to answer:
+follow its "Working unattended" rules wherever this one says to ask, agree or wait.
+
 Pick one path. If the request needs both, finish the scope change first.
 
 | Path | Use when | Interface |

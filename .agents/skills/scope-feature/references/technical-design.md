@@ -30,6 +30,15 @@ Each task is one pull request that can be reviewed on its own, and maps to one s
 | Change or improve a workflow | `revise-workflow` |
 | Anything else, such as a new client or a standards change | `none`: say so, the user handles it |
 
+Start each title with who does the work:
+
+- `[AI]`: `build-next-issue` can build it unattended. It has one of the four skills, its scope is
+  settled, and it needs no paid calls to judge, so not "improve the eval results" tasks.
+- `[Human]`: everything else.
+
+An `[AI]` task can be built the day it's created, with nobody to ask, so its scope and acceptance
+criteria must stand on their own.
+
 Order them so that whatever a task needs is built first. Acceptance criteria must be checkable, and
 together cover every PRD requirement.
 
@@ -45,7 +54,7 @@ approves both.
 2. Create each task in build order, from the
    [task template](../../../../.github/ISSUE_TEMPLATE/task.md) without its `---` header. Keep the
    `number` and `id` of each:
-   `gh api repos/<owner>/<repo>/issues -f title="<task>" -F body=@<file> --jq '.number, .id'`
+   `gh api repos/<owner>/<repo>/issues -f title="<[AI] or [Human]> <task>" -F body=@<file> --jq '.number, .id'`
 3. Link each task to the feature, then to each task it depends on. Both take the `id`, not the
    number:
    ```bash
