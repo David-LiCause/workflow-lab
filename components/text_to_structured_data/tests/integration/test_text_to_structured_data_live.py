@@ -13,6 +13,7 @@ import pytest
 from pydantic import BaseModel, Field
 
 from clients.llm import LLM, Message
+from components.metrics import Result
 from components.text_to_structured_data import (
     TextToStructuredDataInput,
     TextToStructuredDataOutput,
@@ -50,17 +51,21 @@ class CountingLLM:
         self.model = inner.model
         self.calls = 0
 
-    def complete(self, messages: list[Message]) -> Message:
-        return self.inner.complete(messages)
+    def complete(self, messages: list[Message], *, usage=None) -> Message:
+        return self.inner.complete(messages, usage=usage)
 
-    def complete_structured(self, messages, schema):
+    def complete_structured(self, messages, schema, *, usage=None):
         self.calls += 1
-        return self.inner.complete_structured(messages, schema)
+        return self.inner.complete_structured(messages, schema, usage=usage)
+
+
+def call(llm, **kwargs) -> Result[TextToStructuredDataOutput[Company]]:
+    input = TextToStructuredDataInput(text=TABLE, instructions=INSTRUCTIONS, **kwargs)
+    return text_to_structured_data(input, row_model=Company, llm=llm)
 
 
 def run(llm, **kwargs) -> TextToStructuredDataOutput[Company]:
-    input = TextToStructuredDataInput(text=TABLE, instructions=INSTRUCTIONS, **kwargs)
-    return text_to_structured_data(input, row_model=Company, llm=llm).output
+    return call(llm, **kwargs).output
 
 
 def names(result) -> set[str]:
@@ -80,7 +85,8 @@ def baseline(llm, tmp_path_factory) -> dict:
     """The plain extraction with a cache dir: the run's only API call for the single-chunk case."""
     if not _BASELINE:
         cache = tmp_path_factory.mktemp("cache")
-        _BASELINE.update(cache=cache, result=run(llm, cache_dir=cache))
+        first = call(llm, cache_dir=cache)
+        _BASELINE.update(cache=cache, result=first.output, metrics=first.metrics)
         _BASELINE["calls"] = llm.calls
     return _BASELINE
 
@@ -93,6 +99,9 @@ def test_extracts_three_known_companies(baseline):
     assert all(0 <= r.extraction_confidence <= 1 for r in result.rows)
     assert all(isinstance(r.row, Company) for r in result.rows)
     assert baseline["calls"] == 1
+    assert baseline["metrics"].input_tokens > 0
+    assert baseline["metrics"].output_tokens > 0
+    assert baseline["metrics"].cost_usd > 0
 
 
 def test_multi_chunk_gives_same_companies(llm):

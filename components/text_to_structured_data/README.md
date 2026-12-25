@@ -60,8 +60,9 @@ Raises ``ValueError`` if a row model field has no description; LLM errors propag
 
 <!-- interface:end -->
 
-`Result.metrics.llm_calls` is the number of chunks sent (0 on a cache hit). Tokens and cost are 0
-until the `llm` client reports usage.
+`Result.metrics.llm_calls` is the number of chunks sent. `input_tokens`, `output_tokens` and
+`cost_usd` are totals over those chunks; the cost is an estimate (see the `llm` client). All four
+are 0 on a cache hit.
 
 - Empty text or no rows found gives an empty result.
 - A row model field without a description raises `ValueError`. LLM errors propagate.
@@ -72,7 +73,7 @@ until the `llm` client reports usage.
 ## Dependencies
 
 - **Install:** `uv sync --extra llm`
-- **Packages:** `anthropic`, `pydantic`, `python-dotenv`
+- **Packages:** `anthropic`, `genai-prices`, `pydantic`, `python-dotenv`
 - **Components:** none (uses the `llm` client, `clients.llm`)
 - **Env vars and services:** the Claude API. `LLM` reads `ANTHROPIC_API_KEY` from the
   environment or a git-ignored `.env` (copy `.env.example`), or uses an `ant auth login` profile.

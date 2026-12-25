@@ -26,6 +26,7 @@ db = [
 ]
 llm = [
     "anthropic>=2.14.0",
+    "genai-prices>=0.4.1",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
 ]

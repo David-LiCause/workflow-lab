@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from clients.llm import LLM, Message
+from clients.llm import LLM, Message, Usage
 from components.metrics import Metrics, Result
 from components.text_to_structured_data.component_signature import (
     ExtractedRow,
@@ -55,18 +55,20 @@ def text_to_structured_data(
     start = time.perf_counter()
     _require_field_descriptions(row_model)
     llm_calls = 0
+    usage = Usage()
     if not input.text.strip():
         output: TextToStructuredDataOutput[T] = TextToStructuredDataOutput(rows=[], rejected=[])
     else:
         cache_path = _cache_path(input, row_model, llm)
         raw_rows = _read_cache(cache_path) if cache_path else None
         if raw_rows is None:
-            raw_rows, llm_calls = _call_llm(input, row_model, llm)
+            raw_rows, llm_calls = _call_llm(input, row_model, llm, usage)
             if cache_path:
                 _write_cache(cache_path, raw_rows)
         output = _sort_rows(raw_rows, row_model, input.min_confidence)
-    # Tokens and cost stay zero until the LLM client reports usage.
-    metrics = Metrics(duration_s=time.perf_counter() - start, llm_calls=llm_calls)
+    metrics = Metrics(
+        duration_s=time.perf_counter() - start, llm_calls=llm_calls, **usage.model_dump()
+    )
     return Result(output=output, metrics=metrics)
 
 
@@ -176,14 +178,14 @@ def _messages(chunk: str, row_model: type[BaseModel], instructions: str | None) 
 
 
 def _call_llm(
-    input: TextToStructuredDataInput, row_model: type[BaseModel], llm: LLM
+    input: TextToStructuredDataInput, row_model: type[BaseModel], llm: LLM, usage: Usage
 ) -> tuple[list[_RawRow], int]:
     """The raw rows from every chunk, and the number of LLM calls made."""
     raw_rows: list[_RawRow] = []
     chunks = split_into_chunks(input.text, input.max_chunk_chars)
     for chunk in chunks:
         messages = _messages(chunk, row_model, input.instructions)
-        raw_rows.extend(llm.complete_structured(messages, _RawBatch).rows)
+        raw_rows.extend(llm.complete_structured(messages, _RawBatch, usage=usage).rows)
     return raw_rows, len(chunks)
 
 

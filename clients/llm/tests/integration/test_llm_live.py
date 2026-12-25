@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel
 
-from clients.llm import LLM, Message
+from clients.llm import LLM, Message, Usage
 
 pytestmark = pytest.mark.integration
 
@@ -28,19 +28,29 @@ def llm(require_anthropic_credentials) -> LLM:
     return LLM(MODEL, max_tokens=1000)
 
 
+def assert_counted(usage: Usage) -> None:
+    assert usage.input_tokens > 0
+    assert usage.output_tokens > 0
+    assert usage.cost_usd > 0
+
+
 def test_complete_returns_text(llm):
+    usage = Usage()
     reply = llm.complete(
         [
             Message(role="system", content="Answer in one word."),
             Message(role="user", content="What is the capital of France?"),
-        ]
+        ],
+        usage=usage,
     )
 
     assert reply.role == "assistant"
     assert "paris" in reply.content.lower()
+    assert_counted(usage)
 
 
 def test_complete_structured_returns_schema_instance(llm):
+    usage = Usage()
     result = llm.complete_structured(
         [
             Message(
@@ -48,8 +58,10 @@ def test_complete_structured_returns_schema_instance(llm):
             )
         ],
         Capital,
+        usage=usage,
     )
 
     assert isinstance(result, Capital)
     assert result.country.lower() == "japan"
     assert result.capital.lower() == "tokyo"
+    assert_counted(usage)
