@@ -403,3 +403,23 @@ def test_reports_llm_calls_and_duration(tmp_path):
 
     cached = text_to_structured_data(input, row_model=Company, llm=MockLLM()).metrics
     assert cached.llm_calls == 0
+
+
+def test_reports_total_tokens_and_cost_of_all_chunks_and_zero_on_a_cache_hit(tmp_path):
+    text = make_text(4)
+    n = len(split_into_chunks(text, 150))
+    llm = MockLLM(
+        structured_replies=[reply() for _ in range(n)],
+        input_tokens=100,
+        output_tokens=10,
+        cost_usd=0.001,
+    )
+    input = TextToStructuredDataInput(text=text, max_chunk_chars=150, cache_dir=tmp_path)
+
+    metrics = text_to_structured_data(input, row_model=Company, llm=llm).metrics
+    assert n > 1
+    assert (metrics.input_tokens, metrics.output_tokens) == (100 * n, 10 * n)
+    assert metrics.cost_usd == pytest.approx(0.001 * n)
+
+    cached = text_to_structured_data(input, row_model=Company, llm=llm).metrics
+    assert (cached.input_tokens, cached.output_tokens, cached.cost_usd) == (0, 0, 0.0)

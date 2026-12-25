@@ -103,7 +103,7 @@ class LLM:
         self.rows: dict[str, list[dict]] = {}
         self.calls = 0
 
-    def complete_structured(self, messages, schema: type[BaseModel]):
+    def complete_structured(self, messages, schema: type[BaseModel], *, usage=None):
         self.calls += 1
         url = messages[1].content.split("PAGE <")[1].split(">")[0]
         replies = [

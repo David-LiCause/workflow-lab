@@ -46,9 +46,9 @@ def text_to_structured_data(
 def split_into_chunks(text: str, max_chars: int) -> list[str]: ...  # internal, tested directly
 ```
 
-LLM interface used: `llm.complete_structured(messages, schema)` and `llm.model` (see
-`clients.llm`). Metrics: `llm_calls` is the number of chunks sent; tokens and cost
-are 0 until the client reports usage.
+LLM interface used: `llm.complete_structured(messages, schema, usage=usage)` and `llm.model` (see
+`clients.llm`). Metrics: `llm_calls` is the number of chunks sent; tokens and cost are totals
+over those chunks. All are 0 on a cache hit.
 
 ## 3. Inputs and outputs
 
@@ -112,7 +112,8 @@ are 0 until the client reports usage.
 ## 6. Config and dependencies
 
 - Needs `pydantic` (extra `llm`). The component itself imports no provider SDK.
-- The real client is `clients.llm.LLM` (extra `llm`: `anthropic`, `python-dotenv`); it reads
+- The real client is `clients.llm.LLM` (extra `llm`: `anthropic`, `genai-prices`,
+  `python-dotenv`); it reads
   `ANTHROPIC_API_KEY` from the environment or `.env`. See `.env.example`.
 
 ## 7. Out of scope

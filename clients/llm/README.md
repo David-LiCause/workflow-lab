@@ -30,8 +30,14 @@ class LLM:
         max_tokens: int = 16000,
         client: Any = None,
     ) -> None: ...
-    def complete(self, messages: list[Message]) -> Message: ...
-    def complete_structured(self, messages: list[Message], schema: type[S]) -> S: ...
+    def complete(self, messages: list[Message], *, usage: Usage | None = None) -> Message: ...
+    def complete_structured(
+        self,
+        messages: list[Message],
+        schema: type[S],
+        *,
+        usage: Usage | None = None,
+    ) -> S: ...
 ```
 
 Claude, through the Anthropic Messages API.
@@ -44,8 +50,8 @@ Anthropic SDK's defaults.
 
 | Method | Description |
 | --- | --- |
-| `complete()` | Answer ``messages`` with a text reply from the assistant. |
-| `complete_structured()` | Answer ``messages`` with an instance of the Pydantic model ``schema``. |
+| `complete()` | Answer ``messages`` with a text reply from the assistant. The call's tokens and cost are added to ``usage``, if given. |
+| `complete_structured()` | Answer ``messages`` with an instance of the Pydantic model ``schema``. The call's tokens and cost are added to ``usage``, if given. |
 
 **`Message`**
 
@@ -54,12 +60,34 @@ Anthropic SDK's defaults.
 | `role` | `Literal['system', 'user', 'assistant']` | required | Who the message is from. |
 | `content` | `str` | `''` | The message text. |
 
+**`Usage`**
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `input_tokens` | `int` (>= 0) | `0` | Input tokens. |
+| `output_tokens` | `int` (>= 0) | `0` | Output tokens, including thinking. |
+| `cost_usd` | `float` (>= 0) | `0.0` | Estimated cost in USD. |
+
 | Error | Raised when |
 | --- | --- |
 | `ClaudeError` | Claude declined or could not finish the request. |
 
 <!-- interface:end -->
 
+- To get a call's tokens and cost, pass a `Usage`; the call adds to it, so one `Usage` can total
+  several calls. It is added even when the reply is refused or cut off, which can still be billed.
+  The client keeps no total of its own, because parallel nodes share it.
+
+  ```python
+  usage = Usage()
+  llm.complete([Message(role="user", content="Hello")], usage=usage)
+  usage.input_tokens, usage.output_tokens, usage.cost_usd
+  ```
+
+- Costs are estimates from the community-maintained prices of
+  [`genai-prices`](https://github.com/pydantic/genai-prices), not a bill. Without a `client=`, the
+  latest prices are downloaded in the background; until then, or if that fails, the prices shipped
+  with the package are used. A model it doesn't know counts tokens, with cost 0 and a warning.
 - `model` is kept on the client (`llm.model`) for logging and cache keys.
 - `client=` takes a ready-made Anthropic client, for tests; normally leave it out.
 - Unit tests of code that uses an `LLM` pass `MockLLM` from
@@ -68,10 +96,10 @@ Anthropic SDK's defaults.
 ## Dependencies
 
 - **Install:** `uv sync --extra llm`
-- **Packages:** `anthropic`, `pydantic`, `python-dotenv`
+- **Packages:** `anthropic`, `genai-prices`, `pydantic`, `python-dotenv`
 - **Env vars and services:** the Claude API. Credentials, in order: `api_key=...`,
   `ANTHROPIC_API_KEY` (in the environment or `.env`), `ANTHROPIC_AUTH_TOKEN`, or the active
-  `ant auth login` profile.
+  `ant auth login` profile. Prices are downloaded from `genai-prices.pydantic.dev`.
 
 ## Example
 

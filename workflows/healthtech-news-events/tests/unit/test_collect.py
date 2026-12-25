@@ -75,7 +75,7 @@ class FakeLLM:
         self.replies = replies
         self.calls = []
 
-    def complete_structured(self, messages, schema: type[BaseModel]):
+    def complete_structured(self, messages, schema: type[BaseModel], *, usage=None):
         self.calls.append(messages)
         source = next(s for s in SOURCES if f"from {s.site}," in messages[0].content)
         return schema.model_validate({"rows": self.replies[source.name]})
