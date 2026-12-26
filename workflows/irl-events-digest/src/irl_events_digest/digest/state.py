@@ -30,3 +30,7 @@ class DigestState(TypedDict, total=False):
     events: list[Event]  # from merge
     inserted: int  # events counts, from export
     updated: int
+    subject: str  # the digest, from render
+    text: str
+    html: str
+    email_status: str  # "sent", or "not sent: <why>"

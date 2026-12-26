@@ -21,6 +21,7 @@ def test_one_source_live(tmp_path, require_anthropic_credentials) -> None:
     context = Context(
         storage_root=str(tmp_path / "storage"),
         database_url=f"sqlite:///{tmp_path}/live.db",
+        send_email=False,
     )
 
     state = build_graph([source]).invoke({}, context=context)

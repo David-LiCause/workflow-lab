@@ -6,11 +6,15 @@ from collections.abc import Callable
 from typing import Any
 
 from langgraph.runtime import Runtime
+from pydantic import ValidationError
 
-from ..context import Context, get_context
+from components.email_sender import EmailSenderInput, email_sender
+
+from ..context import RECIPIENT_VAR, Context, get_context
 from ..models import EVENTS_TABLE, REVIEW_QUEUE_TABLE, Event, ReviewItem
 from .events import in_window, is_weekday_daytime
 from .reading import Reading, SourceError, read_source
+from .render import render_digest
 from .sources import SOURCES, Source
 from .state import DigestState, SourceStatus
 
@@ -71,9 +75,21 @@ def merge(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
     return {"events": sorted(events.values(), key=lambda e: (e.start, e.source, e.title_key))}
 
 
-def export(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
-    """Upsert the events and the review queue. A found-again event keeps its ``first_seen``."""
+def render(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
+    """Build the email from this run's events."""
     context = get_context(runtime)
+    digest = render_digest(state.get("events", []), state.get("sources", {}), context.run_date)
+    return {"subject": digest.subject, "text": digest.text, "html": digest.html}
+
+
+def export(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
+    """Save the digest, then upsert the events and the review queue. A found-again event keeps its
+    ``first_seen``. This runs before sending, so a failed send loses nothing."""
+    context = get_context(runtime)
+    name = f"digests/digest_{context.run_date.isoformat()}"
+    context.storage.write_text(f"{name}.html", state["html"])
+    context.storage.write_text(f"{name}.txt", state["text"])
+
     database = context.database
     database.ensure_table(REVIEW_QUEUE_TABLE, ReviewItem, key=["source_file", "item"])
     database.upsert(REVIEW_QUEUE_TABLE, state.get("review_queue", []))
@@ -92,3 +108,30 @@ def export(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
     ]
     result = database.upsert(EVENTS_TABLE, rows)
     return {"inserted": result.inserted, "updated": result.updated}
+
+
+def send_email(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
+    """Send the digest to the one address in the settings; nothing read from a page can set it."""
+    context = get_context(runtime)
+    if not context.send_email:
+        return {"email_status": "not sent: sending is turned off"}
+    if not context.recipient:
+        return {"email_status": f"not sent: {RECIPIENT_VAR} is not set"}
+    try:
+        message = EmailSenderInput(
+            to=context.recipient,
+            subject=state["subject"],
+            text=state["text"],
+            html=state["html"],
+        )
+    except ValidationError:  # its message quotes the value, so it is left out
+        reason = f"{RECIPIENT_VAR} must be exactly one email address"
+        return {"email_status": f"not sent: {reason}", "errors": [f"email not sent: {reason}"]}
+
+    result = email_sender(message)
+    failure = result.output.failure
+    return {
+        "email_status": "sent" if result.output.ok else f"not sent: {failure}",
+        "errors": [] if result.output.ok else [f"email not sent: {failure}"],
+        "metrics": [result.metrics],
+    }

@@ -9,7 +9,8 @@ requires_evals: true  # an AI model produces the output
 
 Reads 12 Boston-area event calendars and saves the events of the next 7 days to the `events`
 table. **Digest** fetches each calendar (see `digest/sources.py`), has Claude extract the events
-(Venture Lane's JSON API is parsed in code), and saves them. Emailing them is a later step.
+(Venture Lane's JSON API is parsed in code), saves them, and emails them as today's events and
+the rest of the week, with calendar links and the calendars it couldn't read.
 
 ## Interface
 
@@ -26,6 +27,7 @@ table. **Digest** fetches each calendar (see `digest/sources.py`), has Claude ex
 | `model` | `str` | `'claude-haiku-5-5'` | Claude model used for extraction |
 | `run_date` | `date` | computed | First day of the 7-day window. Default: today in America/New_York. |
 | `use_unlocker` | `bool` | `False` | Fall back to Bright Data when a page is blocked (paid; off by default). Never used for sources that refuse automated requests. |
+| `send_email` | `bool` | `True` | Email the digest to $IRL_EVENTS_DIGEST_RECIPIENT; skipped when that is not set. Either way it is saved. |
 
 ### `digest` graph
 
@@ -50,7 +52,9 @@ graph TD;
 	scrape_venture_cafe(scrape_venture_cafe)
 	scrape_ai_tinkerers(scrape_ai_tinkerers)
 	merge(merge)
+	render(render)
 	export(export)
+	send_email(send_email)
 	__end__([<p>__end__</p>]):::last
 	__start__ --> scrape_ai_tinkerers;
 	__start__ --> scrape_amc_boston;
@@ -64,7 +68,9 @@ graph TD;
 	__start__ --> scrape_mit_open_learning;
 	__start__ --> scrape_venture_cafe;
 	__start__ --> scrape_venture_lane;
-	merge --> export;
+	export --> send_email;
+	merge --> render;
+	render --> export;
 	scrape_ai_tinkerers --> merge;
 	scrape_amc_boston --> merge;
 	scrape_berkman_klein --> merge;
@@ -77,7 +83,7 @@ graph TD;
 	scrape_mit_open_learning --> merge;
 	scrape_venture_cafe --> merge;
 	scrape_venture_lane --> merge;
-	export --> __end__;
+	send_email --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc
@@ -120,16 +126,28 @@ graph TD;
 ## Run
 
 ```bash
-uv run python -m irl_events_digest.digest   # from the workspace root
+uv run python -m irl_events_digest.digest             # from the workspace root: save and email
+uv run python -m irl_events_digest.digest --no-send   # save only
 ```
 
 Needs the local browser (`uv run crawl4ai-setup`, once) and Claude credentials
 (`ANTHROPIC_API_KEY` or an `ant auth login` sign-in). A rerun on the same day reuses the saved
 pages and cached extractions. To fetch a source again, delete its file in
-`data/storage/irl-events-digest/pages/`.
+`data/storage/irl-events-digest/pages/`. The digest is saved as
+`data/storage/irl-events-digest/digests/digest_<run_date>.html` and `.txt`.
+
+To email it, set these in `.env`:
+
+- `IRL_EVENTS_DIGEST_RECIPIENT`: the one address it goes to. Left blank, nothing is sent.
+- `SMTP_USERNAME` and `SMTP_PASSWORD`: the sender's login. For Gmail, use an
+  [app password](../../components/email_sender/README.md#gmail-app-password).
+
+Runs from LangGraph Studio send too, unless `send_email` is turned off.
 
 ## Known limits
 
+- Every run with sending on emails the digest, including a rerun on the same day.
+- "Sign up required" is "Yes" whenever the event has a link, which may only be its own page.
 - Unread as of 2026-12-24, because the site refuses automated requests: Harvard Book Store
   (Cloudflare challenge), MIT Museum (429) and Harvard FAS Science (Akamai block on every page
   tried). Nothing works around this.
