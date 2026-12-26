@@ -22,6 +22,7 @@ from clients.storage import Storage
 PROJECT = "irl-events-digest"
 STORAGE_ROOT_VAR = "IRL_EVENTS_DIGEST_STORAGE_ROOT"
 DATABASE_URL_VAR = "IRL_EVENTS_DIGEST_DATABASE_URL"
+RECIPIENT_VAR = "IRL_EVENTS_DIGEST_RECIPIENT"
 DEFAULT_STORAGE_ROOT = f"data/storage/{PROJECT}"
 DEFAULT_DATABASE_URL = f"sqlite:///data/db/{PROJECT}/events.db"
 EASTERN = ZoneInfo("America/New_York")  # "today" and every event time
@@ -52,6 +53,17 @@ class Context(BaseModel):
         description="Fall back to Bright Data when a page is blocked (paid; off by default). "
         "Never used for sources that refuse automated requests.",
     )
+    send_email: bool = Field(
+        True,
+        description=f"Email the digest to ${RECIPIENT_VAR}; skipped when that is not set. "
+        "Either way it is saved.",
+    )
+
+    @property
+    def recipient(self) -> str:
+        """The one address the digest goes to. Read from the environment, not a field, so it is
+        never stored with a run's settings."""
+        return os.environ.get(RECIPIENT_VAR, "").strip()
 
     @cached_property
     def storage(self) -> Storage:

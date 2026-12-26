@@ -124,6 +124,7 @@ def task(inputs: EvalInput) -> Rows:
             storage_root=f"{tmp}/storage",
             database_url=f"sqlite:///{tmp}/eval.db",
             run_date=inputs.run_date,
+            send_email=False,
         )
         page = (CASES_DIR / f"{source.name}.md").read_text()
         context.storage.write_text(f"pages/{source.name}_{inputs.run_date.isoformat()}.md", page)
