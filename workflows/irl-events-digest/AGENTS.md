@@ -31,12 +31,46 @@ Runs from LangGraph Studio send too, unless `send_email` is turned off.
 To change a setting, set it in LangGraph Studio, or pass `Context(...)` to `graph.invoke`; the
 command above uses the defaults, apart from `--no-send`.
 
+### Scheduled runs
+
+For runs that nobody watches, such as a daily one in GitHub Actions, whose logs are public:
+
+```bash
+uv run python -m irl_events_digest.digest --scheduled   # --no-send works with it too
+```
+
+It runs only when all of these are set, and names any that are missing:
+
+- `OPENROUTER_API_KEY`, `BRIGHTDATA_API_KEY`, `BRIGHTDATA_ZONE`
+- `IRL_EVENTS_DIGEST_STORAGE_ROOT`: an `s3://` URL, for example a folder in a Supabase bucket
+- `IRL_EVENTS_DIGEST_DATABASE_URL`: a database server, not SQLite
+- `STORAGE_S3_ENDPOINT_URL`, `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY_ID`,
+  `STORAGE_S3_SECRET_ACCESS_KEY`: see [`storage`](../../clients/storage/README.md#example)
+- Unless `--no-send` is used: `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX`,
+  `IRL_EVENTS_DIGEST_RECIPIENT`
+
+It exits with 1 if it can't start, crashes, or doesn't send the email (unless `--no-send`). Unread
+calendars alone don't fail it. The log leaves out why a calendar wasn't read, which the email and
+the saved digest say, and shows a crash as the error's type and the node, without its message.
+
+**Supabase setup, once:**
+
+1. Apply the migrations: `supabase --workdir infrastructure db push`. This creates the
+   `irl_events_digest` schema, which the API doesn't expose, and the `irl_events_digest_writer`
+   login, limited to it. The first run creates the tables.
+2. Give the login a password in the SQL editor:
+   `alter role irl_events_digest_writer with password '<password>';`
+3. Set the database URL, using the session pooler:
+   `postgresql+psycopg://irl_events_digest_writer.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=require`
+
 ## Reruns
 
 - **Every run with sending on emails the digest**, including a rerun on the same day.
 - A rerun on the same day reuses the saved pages and cached extractions. To fetch a source again,
   delete its file in `data/storage/irl-events-digest/pages/`. To extract again without fetching,
   delete `data/storage/irl-events-digest/cache/extract/`.
+- With an `s3://` storage root, extractions aren't cached: a rerun reuses the pages but pays for
+  the model again.
 - The digest is saved as `data/storage/irl-events-digest/digests/digest_<run_date>.html` and `.txt`.
 
 ## Notes
