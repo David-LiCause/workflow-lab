@@ -1,9 +1,10 @@
-"""The digest evals' 8 calendars and their known answers.
+"""The digest evals' 10 calendars and their known answers.
 
 One calendar for each source that can be read and needs the LLM. Each page was fetched on
 2026-12-29 with the workflow's own scraper and page cleanup, then cut down by hand to the listing:
 event names, dates, times, places and links. The events were read directly from the page, not
-produced by running the workflow.
+produced by running the workflow. The exceptions are Harvard Book Store and MIT Museum: their pages
+are written by hand from what the live pages showed in a normal browser on 2026-12-30.
 
 ``run_date`` is the "today" the workflow is given. Where the page had too few events in the week
 it was fetched, it is a date whose week has some. ``events`` are the ones to save, from
@@ -33,6 +34,18 @@ class Calendar:
 
 
 CALENDARS = (
+    Calendar(  # only the "Harvard Science Book Talks" series is kept
+        "harvard_book_store",
+        "https://www.harvard.com/events/2026/12",
+        date(2026, 12, 1),
+        (("Kevin Hartnett at the Harvard Science Center", "2026-12-01 18:00"),),
+    ),
+    Calendar(  # dates with a weekday and no year, on their own lines above the title
+        "mit_museum",
+        "https://mitmuseum.mit.edu/programs/mit-museum-after-dark",
+        date(2027, 1, 11),
+        (("After Dark: Coral", "2027-01-14 18:00"),),
+    ),
     Calendar(  # the same concert on several days, at different times
         "bso",
         "https://www.bso.org/special-ticket-opportunities",

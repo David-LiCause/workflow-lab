@@ -1,4 +1,4 @@
-"""Evals for digest: run the graph on 8 saved calendars and score the events it saves.
+"""Evals for digest: run the graph on 10 saved calendars and score the events it saves.
 
 The calendars and their known answers are in ``calendars.py``, and how a saved event is matched to
 a known one is in ``scoring.py``. Each page is saved as that source's page for the run date, so

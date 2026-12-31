@@ -23,7 +23,8 @@ The portals hold the current limits, so the amounts aren't repeated here.
 
 - Scraping tries a free local browser first. Bright Data is only the fallback, at about $0.0015 a
   request.
-- Workflows have it off by default (`use_unlocker`).
+- Each workflow's `use_unlocker` setting turns it on or off. `irl-events-digest` has it on by
+  default; `healthtech-news-events` has it off.
 - **When the limit is reached,** pages that need Bright Data fail, and the error says the usage limit is
   reached. Other pages still load in the local browser.
 - Setup and pricing: [`brightdata-setup.md`](../components/web_scraper/docs/brightdata-setup.md).

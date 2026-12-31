@@ -49,9 +49,8 @@ class Context(BaseModel):
         description="First day of the 7-day window. Default: today in America/New_York.",
     )
     use_unlocker: bool = Field(
-        False,
-        description="Fall back to Bright Data when a page is blocked (paid; off by default). "
-        "Never used for sources that refuse automated requests.",
+        True,
+        description="Fall back to Bright Data when a page is blocked (paid; on by default).",
     )
     send_email: bool = Field(
         True,

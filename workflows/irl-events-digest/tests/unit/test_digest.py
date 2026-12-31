@@ -440,13 +440,85 @@ def test_at_most_four_pages_are_fetched_at_once(context: Context, web: Web) -> N
     assert 1 < web.peak <= 4
 
 
-def test_unlocker_is_never_used_for_sites_that_refuse(context: Context, web: Web) -> None:
-    graph.invoke({}, context=context.model_copy(update={"use_unlocker": True}))
+def test_by_default_every_calendar_can_fall_back_to_bright_data(context, web: Web) -> None:
+    assert context.use_unlocker is True
 
-    backends = {i.url: i.backends for i in web.inputs}
-    assert backends[BY_NAME["bso"].url] == ["crawl4ai", "brightdata"]
-    assert backends[BY_NAME["mit_museum"].url] == ["crawl4ai"]
-    assert backends[BY_NAME["harvard_book_store"].url] == ["crawl4ai"]
+    graph.invoke({}, context=context)
+
+    # web_scraper tries them in order: Bright Data only after the local browser fails.
+    assert [i.backends for i in web.inputs] == [["crawl4ai", "brightdata"]] * len(SOURCES)
+
+
+def test_turning_the_unlocker_off_uses_only_the_local_browser(context, web: Web) -> None:
+    graph.invoke({}, context=context.model_copy(update={"use_unlocker": False}))
+
+    assert [i.backends for i in web.inputs] == [["crawl4ai"]] * len(SOURCES)
+
+
+def test_fetches_wait_long_enough_for_bright_data(context, web: Web) -> None:
+    graph.invoke({}, context=context)
+
+    assert {i.timeout_s for i in web.inputs} == {120}
+
+
+HBS = "https://www.harvard.com/events"
+
+
+@pytest.mark.parametrize(
+    ("run_date", "months"),
+    [
+        (date(2026, 12, 24), ["2026/12"]),  # the window ends on December 31
+        (date(2026, 12, 25), ["2026/12", "2027/1"]),
+        (date(2027, 1, 31), ["2027/1", "2027/2"]),
+    ],
+)
+def test_harvard_book_store_reads_each_month_in_the_window(
+    context, web: Web, run_date: date, months: list[str]
+) -> None:
+    graph.invoke({}, context=context.model_copy(update={"run_date": run_date}))
+
+    assert [i.url for i in web.inputs if i.url.startswith(HBS)] == [f"{HBS}/{m}" for m in months]
+
+
+def test_events_of_both_months_are_kept(context: Context, llm: LLM) -> None:
+    llm.rows[f"{HBS}/2026/12"] = [row("December talk", "2026-12-30")]
+    llm.rows[f"{HBS}/2027/1"] = [row("January talk", "2027-01-02")]
+
+    state = graph.invoke({}, context=context.model_copy(update={"run_date": date(2026, 12, 28)}))
+
+    found = state["source_events"]["harvard_book_store"]
+    assert [(e.title, e.source_url) for e in found] == [
+        ("December talk", f"{HBS}/2026/12"),
+        ("January talk", f"{HBS}/2027/1"),
+    ]
+    assert state["sources"]["harvard_book_store"] == {"read": True, "reason": "", "url": HBS}
+
+
+def test_a_month_that_fails_to_load_leaves_harvard_book_store_unread(context, web: Web) -> None:
+    web.fail = {f"{HBS}/2027/1"}
+
+    state = graph.invoke({}, context=context.model_copy(update={"run_date": date(2026, 12, 28)}))
+
+    reason = state["sources"]["harvard_book_store"]["reason"]
+    assert reason == f"scraping failed: {HBS}/2027/1: crawl4ai: HTTP 404"
+
+
+def test_a_harvard_book_store_page_with_no_science_book_talks_is_read(context, llm: LLM) -> None:
+    llm.rows[f"{HBS}/2026/12"] = []
+
+    state = graph.invoke({}, context=context)
+
+    assert state["sources"]["harvard_book_store"]["read"]
+    assert state["source_events"]["harvard_book_store"] == []
+    assert state["errors"] == []
+
+
+def test_harvard_book_store_with_only_rejected_rows_is_unread(context, llm: LLM) -> None:
+    llm.rows[f"{HBS}/2026/12"] = [row(day="soon")]
+
+    state = graph.invoke({}, context=context)
+
+    assert unread(state) == ["harvard_book_store"]
 
 
 def test_rerun_reuses_saved_pages_and_adds_no_rows(context, web: Web, llm: LLM) -> None:

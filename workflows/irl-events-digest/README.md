@@ -6,7 +6,8 @@ Reads 12 Boston-area event calendars and saves the events of the next 7 days to 
 table. **Digest** fetches each calendar (see `digest/sources.py`), has Claude extract the events
 (Venture Lane's JSON API is parsed in code), saves them, and emails them as today's events and
 the rest of the week, with calendar links and the calendars it couldn't read, saying whether
-scraping or extraction failed.
+scraping or extraction failed. A calendar that blocks the local browser is fetched through Bright
+Data (paid).
 
 ## Workflow steps
 
@@ -98,7 +99,7 @@ graph TD;
 
 | Node | What it does | Components | Clients | Custom logic |
 | --- | --- | --- | --- | --- |
-| `scrape_*` (one per calendar) | Fetches the calendar's page, or reuses today's saved copy, and saves it | [`web_scraper`](../../components/web_scraper/README.md) | [`storage`](../../clients/storage/README.md) | Page cleanup; a fallback page for some calendars |
+| `scrape_*` (one per calendar) | Fetches the calendar's page, or reuses today's saved copy, and saves it. Harvard Book Store lists one month at a time, so it reads each month in the window | [`web_scraper`](../../components/web_scraper/README.md) | [`storage`](../../clients/storage/README.md) | Page cleanup; a fallback page for some calendars; month pages |
 | `extract_*` (one per calendar) | Reads the saved page and keeps the events of the next 7 days. Fetches nothing, and does nothing if scraping failed | [`text_to_structured_data`](../../components/text_to_structured_data/README.md) | [`storage`](../../clients/storage/README.md), [`llm`](../../clients/llm/README.md) | Date window and evening filters; a parser for Venture Lane's JSON API, which skips the LLM |
 | `merge` | Joins the calendars' events, dropping repeats | – | – | All of it: matches on calendar, title and start time, and fills gaps from a repeat |
 | `render` | Builds the email | – | – | All of it: today and rest-of-week layout, calendar links, unread calendars |
@@ -110,7 +111,7 @@ graph TD;
 | Param | Default | What it changes |
 | --- | --- | --- |
 | `send_email` | `True` | Emails the digest. When off, it is only saved |
-| `use_unlocker` | `False` | Uses Bright Data (paid) when a page is blocked, except on sites that refuse automated requests |
+| `use_unlocker` | `True` | Uses Bright Data (paid) when the local browser can't read a page |
 | `model` | `anthropic/claude-haiku-5.5` | Claude model that extracts the events |
 
 ## Workflow output
@@ -122,12 +123,15 @@ rest of the week, with sign-up and calendar links, and the calendars it couldn't
 
 - **Runs from start to finish:** runs the workflow on one real calendar with a real model, without
   sending the email. Passes when the calendar is read with no errors.
+- **Reads the calendars that block the local browser:** runs Harvard Book Store and MIT Museum the
+  same way, through Bright Data. Passes when each is read with no errors.
 
 ## Evals
 
-The dataset is 8 saved calendars with 31 known events. There is one for each calendar that can be read
-and needs the LLM. The pages were saved on 2026-12-29 and cut down to event names, dates, times,
-places and links. Each has a fixed "today" and lists events both inside and outside that week.
+The dataset is 10 saved calendars with 33 known events. There is one for each calendar that can be
+read and needs the LLM. Eight pages were saved on 2026-12-29 and cut down to event names, dates,
+times, places and links; Harvard Book Store's and MIT Museum's are written by hand from the live
+pages. Each has a fixed "today" and lists events both inside and outside that week.
 
 A saved event matches a known one when the titles match, ignoring case and punctuation, or when one
 title contains the other. If a title repeats, the closest date and time is matched first.
@@ -142,17 +146,21 @@ title contains the other. If a title repeats, the closest date and time is match
 
 ## Cost metrics
 
-A paid AI model reads the event calendars. Measured on one full run of all 12 calendars with the
-default settings, which leave the paid scraper off.
+A paid AI model reads the event calendars, and Bright Data ($0.0015 a request) fetches the ones
+that block the local browser. Measured on one full run of all 12 calendars with the default
+settings.
 
 | Metric | What it measures | Target |
 | --- | --- | --- |
-| `cost_usd` | Cost per workflow run with the default settings, in USD (all 12 calendars, paid scraper off) | TBD |
+| `cost_usd` | Cost per workflow run with the default settings, in USD (all 12 calendars, Bright Data included) | $0.50 |
 
 ## Limitations
 
-- Unread as of 2026-12-24, because the site refuses automated requests: Harvard Book Store, MIT
-  Museum and Harvard FAS Science.
+- Harvard FAS Science is unread: its events page was gone ("Page not found") on 2026-12-30.
+- Harvard Book Store and MIT Museum can only be read through Bright Data. Harvard's bot protection
+  sometimes rejects it, and then that calendar is listed as unread.
+- A Harvard Book Store page with no Science Book Talks counts as read, so a change to its layout
+  could go unnoticed.
 - Reads listing pages only, not event pages: details they leave out stay empty, and links that
   appear only after scrolling or paging are missed.
 - "Sign up required" is "Yes" whenever the event has a link, which may only be its own page.
