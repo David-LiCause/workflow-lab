@@ -1,4 +1,5 @@
-"""Reading one source: fetch (or reuse today's saved copy), then extract or parse its events."""
+"""Reading one source in two steps: scrape (fetch, or reuse today's saved copy) and save it, then
+extract the events from what was saved. Only scraping goes to the web."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from ..models import Event, EventRow, ReviewItem
 from . import venture_lane
 from .events import clean_markdown, event_from_row
 from .sources import Source
+from .state import SavedFile
 
 PAGES_DIR = "pages"  # under the storage root
 CACHE_DIR = "cache/extract"
@@ -32,8 +34,8 @@ class SourceError(Exception):
 
 @dataclass
 class Reading:
-    """What reading one source produced. ``metrics`` and ``review`` are filled in as it goes, so
-    they survive a failure part way."""
+    """What extracting one source produced. ``metrics`` and ``review`` are filled in as it goes,
+    so they survive a failure part way."""
 
     events: list[Event] = field(default_factory=list)  # every event found, before the window
     review: list[ReviewItem] = field(default_factory=list)
@@ -41,33 +43,43 @@ class Reading:
     empty_is_read: bool = False  # the API was asked for the window only
 
 
-def read_source(source: Source, context: Context, reading: Reading) -> None:
-    """Fill ``reading`` from ``source``. Raises ``SourceError`` when it can't be loaded."""
+def scrape_source(source: Source, context: Context, metrics: list[Metrics]) -> list[SavedFile]:
+    """Save ``source``'s page, or its API responses, and say where they are. Today's saved copies
+    are reused. Raises ``SourceError`` when nothing can be loaded."""
     if source.kind == "tribe_api":
         try:
-            _read_api(source, context, reading)
-            return
+            return _scrape_api(source, context, metrics)
         except (SourceError, ValueError) as exc:
             if not source.fallback_url:
                 raise SourceError(str(exc)) from exc
-            reading.events.clear()
-            reading.review.clear()
+            fallback_page = [(f"{source.name}-page", source.fallback_url)]
             try:
-                _read_page(source, context, reading, [(f"{source.name}-page", source.fallback_url)])
+                return [_scrape_page(source, context, metrics, fallback_page)]
             except SourceError as fallback:
                 raise SourceError(f"API: {exc}; page: {fallback}") from fallback
-            return
     pages = [(source.name, source.url)]
     if source.fallback_url:
         pages.append((f"{source.name}-fallback", source.fallback_url))
-    _read_page(source, context, reading, pages)
+    return [_scrape_page(source, context, metrics, pages)]
+
+
+def extract_source(
+    source: Source, context: Context, files: list[SavedFile], reading: Reading
+) -> None:
+    """Fill ``reading`` from the saved ``files``: the events API's JSON is parsed in code, and a
+    page is read by the LLM. Makes no web requests."""
+    for file in files:
+        if file["path"].endswith(".json"):
+            _parse_api(source, context, file["path"], reading)
+        else:
+            _extract_page(source, context, file, reading)
 
 
 def _fetch(
     source: Source,
     url: str,
     context: Context,
-    reading: Reading,
+    metrics: list[Metrics],
     *,
     min_chars: int = MIN_CHARS,
     actions: tuple[PageAction, ...] = (),
@@ -84,55 +96,79 @@ def _fetch(
                 backends=["crawl4ai", "brightdata"] if use_unlocker else ["crawl4ai"],
             )
         )
-    reading.metrics.append(fetched.metrics)
+    metrics.append(fetched.metrics)
     if not fetched.output.ok:
         raise SourceError("; ".join(fetched.output.failures))
     return fetched.output.markdown or ""
 
 
-def _read_api(source: Source, context: Context, reading: Reading) -> None:
+def _scrape_api(source: Source, context: Context, metrics: list[Metrics]) -> list[SavedFile]:
+    """Save every page of the API's events in the window. Only a response that parses is saved."""
+    files: list[SavedFile] = []
     page, total_pages = 1, 1
     while page <= total_pages:
         path = f"{PAGES_DIR}/{source.name}-p{page}_{context.run_date.isoformat()}.json"
+        url = venture_lane.page_url(source.url, context.run_date, page)
         saved = context.storage.exists(path)
         if saved:
             body = context.storage.read_text(path)
         else:
-            url = venture_lane.page_url(source.url, context.run_date, page)
-            body = _fetch(source, url, context, reading, min_chars=API_MIN_CHARS)
-        items, total_pages = venture_lane.parse_response(body)
+            body = _fetch(source, url, context, metrics, min_chars=API_MIN_CHARS)
+        _, total_pages = venture_lane.parse_response(body)
         if not saved:
             context.storage.write_text(path, body)
-        for item in items:
-            try:
-                reading.events.append(venture_lane.to_event(item, source.title))
-            except (KeyError, TypeError, ValueError) as exc:
-                reading.review.append(
-                    ReviewItem(
-                        source_file=path,
-                        item=len(reading.review) + 1,
-                        source=source.title,
-                        kind="validation_error",
-                        reason=f"{type(exc).__name__}: {exc}",
-                        raw=item if isinstance(item, dict) else str(item),
-                    )
-                )
+        files.append(SavedFile(path=path, url=url))
         page += 1
+    return files
+
+
+def _parse_api(source: Source, context: Context, path: str, reading: Reading) -> None:
+    items, _ = venture_lane.parse_response(context.storage.read_text(path))
+    for item in items:
+        try:
+            reading.events.append(venture_lane.to_event(item, source.title))
+        except (KeyError, TypeError, ValueError) as exc:
+            reading.review.append(
+                ReviewItem(
+                    source_file=path,
+                    item=len(reading.review) + 1,
+                    source=source.title,
+                    kind="validation_error",
+                    reason=f"{type(exc).__name__}: {exc}",
+                    raw=item if isinstance(item, dict) else str(item),
+                )
+            )
     reading.empty_is_read = True
 
 
-def _read_page(
-    source: Source, context: Context, reading: Reading, pages: list[tuple[str, str]]
-) -> None:
-    """Extract from the first of ``pages`` (name, URL) that has a saved copy or loads."""
+def _scrape_page(
+    source: Source, context: Context, metrics: list[Metrics], pages: list[tuple[str, str]]
+) -> SavedFile:
+    """The first of ``pages`` (name, URL) that has a saved copy; else the first that loads, which
+    is saved."""
     day = context.run_date.isoformat()
-    candidates = [(f"{PAGES_DIR}/{name}_{day}.md", url) for name, url in pages]
-    found = next((c for c in candidates if context.storage.exists(c[0])), None)
-    path, url = found or _fetch_first(source, context, reading, candidates)
+    candidates = [SavedFile(path=f"{PAGES_DIR}/{name}_{day}.md", url=url) for name, url in pages]
+    found = next((c for c in candidates if context.storage.exists(c["path"])), None)
+    if found:
+        return found
+    failures = []
+    for file in candidates:
+        url = file["url"]
+        actions = source.actions if url == source.url else ()
+        try:
+            markdown = _fetch(source, url, context, metrics, actions=actions)
+        except SourceError as exc:
+            failures.append(f"{url}: {exc}")
+            continue
+        context.storage.write_text(file["path"], clean_markdown(markdown))
+        return file
+    raise SourceError("; ".join(failures))
 
+
+def _extract_page(source: Source, context: Context, file: SavedFile, reading: Reading) -> None:
     extracted = text_to_structured_data(
         TextToStructuredDataInput(
-            text=context.storage.read_text(path),
+            text=context.storage.read_text(file["path"]),
             instructions=instructions(source, context),
             cache_dir=_local_cache_dir(context.storage_root),
         ),
@@ -144,14 +180,14 @@ def _read_page(
         event_from_row(
             item.row,
             source=source.title,
-            source_url=url,
+            source_url=file["url"],
             extraction_confidence=item.extraction_confidence,
         )
         for item in extracted.output.rows
     )
     reading.review.extend(
         ReviewItem(
-            source_file=path,
+            source_file=file["path"],
             item=n,
             source=source.title,
             kind=rejected.kind,
@@ -161,23 +197,6 @@ def _read_page(
         )
         for n, rejected in enumerate(extracted.output.rejected, start=1)
     )
-
-
-def _fetch_first(
-    source: Source, context: Context, reading: Reading, candidates: list[tuple[str, str]]
-) -> tuple[str, str]:
-    """Save the first of ``candidates`` (path, URL) that loads; return it."""
-    failures = []
-    for path, url in candidates:
-        actions = source.actions if url == source.url else ()
-        try:
-            markdown = _fetch(source, url, context, reading, actions=actions)
-        except SourceError as exc:
-            failures.append(f"{url}: {exc}")
-            continue
-        context.storage.write_text(path, clean_markdown(markdown))
-        return path, url
-    raise SourceError("; ".join(failures))
 
 
 def instructions(source: Source, context: Context) -> str:

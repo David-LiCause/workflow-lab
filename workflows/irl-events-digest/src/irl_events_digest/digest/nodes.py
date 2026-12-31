@@ -10,11 +10,12 @@ from pydantic import ValidationError
 
 from clients.llm import BudgetExceededError
 from components.email_sender import EmailSenderInput, email_sender
+from components.metrics import Metrics
 
 from ..context import RECIPIENT_VAR, Context, get_context
 from ..models import EVENTS_TABLE, REVIEW_QUEUE_TABLE, Event, ReviewItem
 from .events import in_window, is_weekday_daytime
-from .reading import Reading, SourceError, read_source
+from .reading import Reading, SourceError, extract_source, scrape_source
 from .render import render_digest
 from .sources import SOURCES, Source
 from .state import DigestState, SourceStatus
@@ -24,38 +25,75 @@ EVENT_KEY = ["source", "title_key", "start"]
 
 
 def make_scrape_node(source: Source) -> Node:
-    """Node: read ``source`` and keep its events in the window. Any failure marks only this
-    source unread; the others still run. A spent LLM budget stops the run: every page needs it."""
+    """Node: save ``source``'s page, or reuse today's copy, and pass on only where it is. A failure
+    marks only this source unread; the others still run."""
 
     def scrape(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
+        context = get_context(runtime)
+        metrics: list[Metrics] = []
+        try:
+            files = scrape_source(source, context, metrics)
+        except Exception as exc:  # noqa: BLE001 - one bad source must not stop the run
+            return {
+                "pages": {source.name: []},
+                "source_events": {source.name: []},  # replaces any left from an earlier run
+                "metrics": metrics,
+                **_status(source, "scraping", _reason(exc)),
+            }
+        return {"pages": {source.name: files}, "metrics": metrics}
+
+    scrape.__name__ = source.scrape_node
+    return scrape
+
+
+def make_extract_node(source: Source) -> Node:
+    """Node: read ``source``'s saved files and keep the events in the window. Does nothing when
+    scraping failed. A failure marks only this source unread. A spent LLM budget stops the run:
+    every page needs it."""
+
+    def extract(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:
+        files = state["pages"][source.name]
+        if not files:
+            return {}
         context = get_context(runtime)
         reading = Reading()
         reason = ""
         try:
-            read_source(source, context, reading)
+            extract_source(source, context, files, reading)
             if not reading.events and not reading.empty_is_read:
                 reason = "no events found on the page"
-        except SourceError as exc:
-            reason = str(exc)
         except BudgetExceededError:
             raise
         except Exception as exc:  # noqa: BLE001 - one bad source must not stop the run
-            reason = f"{type(exc).__name__}: {exc}"
+            reason = _reason(exc)
 
         events = [e for e in reading.events if in_window(e, context.run_date)]
         if source.weekday_evenings_only:
             events = [e for e in events if not is_weekday_daytime(e)]
-        status = SourceStatus(read=not reason, reason=reason, url=source.url)
         return {
             "source_events": {source.name: events},
-            "sources": {source.name: status},
             "review_queue": reading.review,
-            "errors": [f"{source.title}: {reason}"] if reason else [],
             "metrics": reading.metrics,
+            **_status(source, "extraction", reason),
         }
 
-    scrape.__name__ = source.node
-    return scrape
+    extract.__name__ = source.extract_node
+    return extract
+
+
+def _reason(exc: Exception) -> str:
+    return str(exc) if isinstance(exc, SourceError) else f"{type(exc).__name__}: {exc}"
+
+
+def _status(source: Source, step: str, reason: str) -> dict[str, Any]:
+    """The update saying whether ``source`` was read. ``reason`` is empty when it was; otherwise
+    ``step`` is named as what failed."""
+    if reason:
+        reason = f"{step} failed: {reason}"
+    return {
+        "sources": {source.name: SourceStatus(read=not reason, reason=reason, url=source.url)},
+        "errors": [f"{source.title}: {reason}"] if reason else [],
+    }
 
 
 def merge(state: DigestState, runtime: Runtime[Context]) -> dict[str, Any]:

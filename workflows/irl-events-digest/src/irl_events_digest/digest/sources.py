@@ -1,4 +1,4 @@
-"""The calendars Digest reads. Each becomes one ``scrape_<name>`` node.
+"""The calendars Digest reads. Each becomes a ``scrape_<name>`` and an ``extract_<name>`` node.
 
 ``unlocker=False`` marks a site that refuses automated requests: Bright Data is never used to get
 around that, whatever ``use_unlocker`` says.
@@ -16,7 +16,7 @@ VENTURE_LANE_VENUE = "Venture Lane, 55 Court Street, Boston, MA 02108"
 
 @dataclass(frozen=True)
 class Source:
-    name: str  # node scrape_<name>; pages/<name>_<date>.md
+    name: str  # nodes scrape_<name> and extract_<name>; pages/<name>_<date>.md
     title: str  # the events table's `source`
     url: str
     kind: Literal["page", "tribe_api"] = "page"  # tribe_api: WordPress events JSON, no LLM
@@ -27,8 +27,12 @@ class Source:
     weekday_evenings_only: bool = False  # drop weekday events that start before 4 PM
 
     @property
-    def node(self) -> str:
+    def scrape_node(self) -> str:
         return f"scrape_{self.name}"
+
+    @property
+    def extract_node(self) -> str:
+        return f"extract_{self.name}"
 
 
 SOURCES: tuple[Source, ...] = (
