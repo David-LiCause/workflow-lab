@@ -43,7 +43,7 @@ Each folder under `workflows/` and `apps/` is a uv workspace member with its own
 
 | Component | What it does | Extra |
 | --- | --- | --- |
-| [`email_sender`](components/email_sender/README.md) | Send one email, plain text and optional HTML, to one recipient over SMTP (Gmail by default) | none |
+| [`email_sender`](components/email_sender/README.md) | Send one email, plain text and optional HTML, to one recipient through AgentMail | `email` |
 | [`fda_device_clearances`](components/fda_device_clearances/README.md) | Find the medical devices the FDA has cleared or approved for a company, with a match confidence for each | `fda` |
 | [`sec_form_d`](components/sec_form_d/README.md) | Find a company's SEC Form D filings, its notices of money raised privately, with a match confidence for each | `sec` |
 | [`text_to_structured_data`](components/text_to_structured_data/README.md) | Turn Markdown or plain text into validated Pydantic rows with an LLM; bad or low-confidence rows are returned as rejected, with the reason | `llm` |

@@ -1832,7 +1832,7 @@ dependencies = [
     { name = "langgraph" },
     { name = "pydantic" },
     { name = "python-dotenv" },
-    { name = "workflow-factory", extra = ["db", "llm", "scraper", "storage"] },
+    { name = "workflow-factory", extra = ["db", "email", "llm", "scraper", "storage"] },
 ]
 
 [package.metadata]
@@ -1840,7 +1840,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.2.24" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "workflow-factory", extras = ["db", "llm", "scraper", "storage"], editable = "." },
+    { name = "workflow-factory", extras = ["db", "email", "llm", "scraper", "storage"], editable = "." },
 ]
 
 [[package]]
@@ -5296,6 +5296,10 @@ db = [
     { name = "pydantic" },
     { name = "sqlalchemy" },
 ]
+email = [
+    { name = "httpx" },
+    { name = "pydantic" },
+]
 fda = [
     { name = "httpx" },
     { name = "pydantic" },
@@ -5329,26 +5333,28 @@ dev = [
     { name = "python-dotenv" },
     { name = "ruff" },
     { name = "sqlglot" },
-    { name = "workflow-factory", extra = ["db", "fda", "llm", "scraper", "sec", "storage"] },
+    { name = "workflow-factory", extra = ["db", "email", "fda", "llm", "scraper", "sec", "storage"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "crawl4ai", marker = "extra == 'scraper'", specifier = ">=0.8.7" },
     { name = "fsspec", marker = "extra == 'storage'", specifier = ">=2026.9.0" },
+    { name = "httpx", marker = "extra == 'email'", specifier = ">=0.28.1" },
     { name = "httpx", marker = "extra == 'fda'", specifier = ">=0.28.1" },
     { name = "httpx", marker = "extra == 'scraper'", specifier = ">=0.28.1" },
     { name = "httpx", marker = "extra == 'sec'", specifier = ">=0.28.1" },
     { name = "openai", marker = "extra == 'llm'", specifier = ">=3.59.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'db'", specifier = ">=3.3.9" },
     { name = "pydantic", marker = "extra == 'db'", specifier = ">=2.14.4" },
+    { name = "pydantic", marker = "extra == 'email'", specifier = ">=2.14.4" },
     { name = "pydantic", marker = "extra == 'fda'", specifier = ">=2.14.4" },
     { name = "pydantic", marker = "extra == 'llm'", specifier = ">=2.14.4" },
     { name = "pydantic", marker = "extra == 'sec'", specifier = ">=2.14.4" },
     { name = "python-dotenv", marker = "extra == 'llm'", specifier = ">=1.2.4" },
     { name = "sqlalchemy", marker = "extra == 'db'", specifier = ">=2.1.9" },
 ]
-provides-extras = ["fda", "storage", "db", "llm", "scraper", "sec"]
+provides-extras = ["email", "fda", "storage", "db", "llm", "scraper", "sec"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -5362,7 +5368,7 @@ dev = [
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "ruff", specifier = ">=0.6" },
     { name = "sqlglot", specifier = ">=30.35.0" },
-    { name = "workflow-factory", extras = ["db", "fda", "llm", "scraper", "sec", "storage"], editable = "." },
+    { name = "workflow-factory", extras = ["db", "email", "fda", "llm", "scraper", "sec", "storage"], editable = "." },
 ]
 
 [[package]]

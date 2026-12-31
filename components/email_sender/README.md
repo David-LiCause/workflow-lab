@@ -7,9 +7,9 @@ requires_evals: false  # an AI model produces the output
 
 ## Description
 
-Send one email, as plain text with an optional HTML version, to one recipient through an SMTP
-server over TLS. Gmail is the default. It opens and closes one connection per call and uses only
-Python's standard library.
+Send one email, as plain text with an optional HTML version, to one recipient through
+[AgentMail](https://docs.agentmail.to/api-reference/inboxes/messages/send). It makes one API request
+per call and sends from one AgentMail inbox.
 
 ## Use cases
 
@@ -26,14 +26,12 @@ Python's standard library.
 | `subject` | text | required | Subject line. |
 | `text` | text | required | Plain-text body. |
 | `html` | text | optional | HTML version of the body. |
-| `host` | text | `smtp.gmail.com` | Mail server. |
-| `port` | number | `465` | Mail server port. |
 
 ## Outputs
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `ok` | true/false | Whether the server accepted the email. |
+| `ok` | true/false | Whether AgentMail accepted the email. |
 | `message_id` | text or none | The sent email's ID. |
 | `failure` | text or none | Why it wasn't sent. |
 
@@ -73,10 +71,8 @@ result.metrics  # cost_usd, duration_s, service_calls
 
 ## Integration tests
 
-**Disabled for now:** Gmail isn't set up for testing.
-
-- **Sends an email:** sends one real email through Gmail. Passes when the server accepts it and
-  returns a message ID.
+- **Sends an email:** sends one real email, with text and HTML, through AgentMail. Passes when
+  AgentMail accepts it and returns a message ID.
 
 ## Evals
 
@@ -84,13 +80,15 @@ result.metrics  # cost_usd, duration_s, service_calls
 
 ## Cost metrics
 
-**Not applicable:** Gmail, the default, doesn't charge per email. A paid mail server's fees
-aren't counted.
+**Not applicable:** AgentMail's free plan, which this is set up for, is free. A paid plan's fee
+isn't counted.
 
 ## Limitations
 
 - One recipient per call, with no cc, bcc or attachments.
-- A failed send isn't retried.
-- `ok` means the mail server accepted the email, not that it was delivered or read.
-- The mail server must use TLS from the start of the connection (usually port 465). STARTTLS on port
-  587 isn't supported.
+- A failed send isn't retried. When there is no reply, such as on a timeout, the email may still have
+  been sent.
+- `ok` means AgentMail accepted the email, not that it was delivered or read.
+- AgentMail's free plan allows 100 emails a day and 3,000 a month, and adds a "Sent via AgentMail"
+  footer to each one.
+- `failure` gives AgentMail's status and error code, not its message, which can repeat an address.

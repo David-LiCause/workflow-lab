@@ -21,8 +21,9 @@ settings in [`web_scraper`](../../components/web_scraper/README.md).
 To email the digest, set these in `.env`:
 
 - `IRL_EVENTS_DIGEST_RECIPIENT`: the one address it goes to. Left blank, nothing is sent.
-- `SMTP_USERNAME` and `SMTP_PASSWORD`: the sender's login. For Gmail, use an
-  [app password](../../components/email_sender/AGENTS.md#gmail-app-password).
+- `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX` (the sending address): see
+  [`email_sender`](../../components/email_sender/AGENTS.md#dependencies). AgentMail's free plan
+  allows 100 emails a day and 3,000 a month, and adds a "Sent via AgentMail" footer to the digest.
 
 Runs from LangGraph Studio send too, unless `send_email` is turned off.
 

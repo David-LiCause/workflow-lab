@@ -1,10 +1,9 @@
 """Integration test for email_sender: sends one real email.
 
-Talks to Gmail's SMTP server and checks the contract (the server accepts the message).
+Calls AgentMail and checks the contract (it accepts the message and returns its ID).
 Run, from the workspace root: `uv run pytest -m integration components/email_sender`
-Disabled for now (see the README).
-Needs: SMTP_USERNAME, SMTP_PASSWORD and TEST_EMAIL_RECIPIENT in .env. Missing vars fail the test,
-not skip it.
+Needs: AGENTMAIL_API_KEY, AGENTMAIL_INBOX and AGENTMAIL_TEST_EMAIL_RECIPIENT in .env. Missing vars
+fail the test, not skip it.
 """
 
 from __future__ import annotations
@@ -15,25 +14,25 @@ import pytest
 
 from components.email_sender import EmailSenderInput, email_sender
 
-pytestmark = [
-    pytest.mark.integration,
-    # To turn it back on: remove this, and the README's "Disabled for now" line.
-    pytest.mark.skip(reason="Disabled for now: Gmail isn't set up"),
-]
+pytestmark = pytest.mark.integration
 
 
-def test_sends_a_real_email(require_env: Callable[..., dict[str, str]]) -> None:
-    env = require_env("SMTP_USERNAME", "SMTP_PASSWORD", "TEST_EMAIL_RECIPIENT")
+def test_sends_a_real_email(
+    require_env: Callable[..., dict[str, str]],
+    record_property: Callable[[str, object], None],
+) -> None:
+    env = require_env("AGENTMAIL_API_KEY", "AGENTMAIL_INBOX", "AGENTMAIL_TEST_EMAIL_RECIPIENT")
 
     result = email_sender(
         EmailSenderInput(
-            to=env["TEST_EMAIL_RECIPIENT"],
+            to=env["AGENTMAIL_TEST_EMAIL_RECIPIENT"],
             subject="workflow-factory email_sender integration test",
             text="Sent by the email_sender integration test.",
             html="<p>Sent by the <code>email_sender</code> integration test.</p>",
         )
     )
+    record_property("cost_usd", result.metrics.cost_usd)
 
     assert result.output.ok, result.output.failure
     assert result.output.message_id
-    assert result.metrics.service_calls == {"smtp": 1}
+    assert result.metrics.service_calls == {"agentmail": 1}

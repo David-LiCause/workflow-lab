@@ -1,132 +1,120 @@
 """Unit tests for email_sender.
 
-No network or real credentials: ``smtplib.SMTP_SSL`` is replaced with a fake connection.
+No network or real credentials: AgentMail is a fake server behind ``httpx.MockTransport``.
 """
 
 from __future__ import annotations
 
+import importlib.util
+import json
 import logging
-import smtplib
-import ssl
-from email import message_from_bytes, policy
-from email.message import EmailMessage
+import sys
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
 from components.email_sender import EmailSenderInput, email_sender
 
-SENDER = "sender@example.com"
-PASSWORD = "s3cret-app-password"
+KEY = "am_test_s3cretKEY123"
+INBOX = "digest@agentmail.example"
+RECIPIENT = "reader@example.com"
+SEND_URL = f"https://api.agentmail.to/v0/inboxes/{INBOX}/messages/send"
+SENT = {"message_id": "<msg-1@agentmail.example>", "thread_id": "thread-1"}
 
 
-class FakeSMTP:
-    """Stands in for ``smtplib.SMTP_SSL``. ``errors`` maps a step to the exception it raises."""
+class FakeAgentMail:
+    """Answers every request with ``status`` and ``body``, or raises ``error``."""
 
     def __init__(self) -> None:
-        self.errors: dict[str, BaseException] = {}
-        self.connections: list[tuple[str, int, dict]] = []
-        self.logins: list[tuple[str, str]] = []
-        self.sent: list[EmailMessage] = []
-        self.closed = False
+        self.status = 200
+        self.body: object = SENT
+        self.headers: dict[str, str] = {}
+        self.error: Exception | None = None
+        self.requests: list[httpx.Request] = []
+        self.client_settings: list[dict] = []
 
-    def __call__(self, host: str, port: int, **kwargs: object) -> FakeSMTP:
-        self.connections.append((host, port, kwargs))
-        self._maybe_raise("connect")
-        return self
-
-    def _maybe_raise(self, step: str) -> None:
-        if step in self.errors:
-            raise self.errors[step]
-
-    def login(self, user: str, password: str) -> None:
-        self._maybe_raise("login")
-        self.logins.append((user, password))
-
-    def send_message(self, message) -> dict:
-        self._maybe_raise("send")
-        # Round-trip through bytes, as a real send would, to check the encoding.
-        self.sent.append(message_from_bytes(bytes(message), policy=policy.default))
-        return {}
-
-    def quit(self) -> None:
-        self._maybe_raise("quit")
-        self.closed = True
-
-    def close(self) -> None:
-        self.closed = True
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if self.error:
+            raise self.error
+        if isinstance(self.body, str):
+            return httpx.Response(self.status, text=self.body, headers=self.headers)
+        return httpx.Response(self.status, json=self.body, headers=self.headers)
 
 
 @pytest.fixture
-def smtp(monkeypatch: pytest.MonkeyPatch) -> FakeSMTP:
-    fake = FakeSMTP()
-    monkeypatch.setattr(smtplib, "SMTP_SSL", fake)
-    monkeypatch.setenv("SMTP_USERNAME", SENDER)
-    monkeypatch.setenv("SMTP_PASSWORD", PASSWORD)
+def server(monkeypatch: pytest.MonkeyPatch) -> FakeAgentMail:
+    fake = FakeAgentMail()
+    real_client = httpx.Client
+
+    def client(**kwargs):
+        fake.client_settings.append(kwargs)
+        return real_client(transport=httpx.MockTransport(fake.handle), **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", client)
+    monkeypatch.setenv("AGENTMAIL_API_KEY", KEY)
+    monkeypatch.setenv("AGENTMAIL_INBOX", INBOX)
     return fake
 
 
 def make_input(**changes: object) -> EmailSenderInput:
-    values = {"to": "reader@example.com", "subject": "Hello", "text": "Body"} | changes
+    values = {"to": RECIPIENT, "subject": "Hello", "text": "Body"} | changes
     return EmailSenderInput(**values)
 
 
-def test_sends_text_only(smtp: FakeSMTP) -> None:
+def test_sends_text_only(server: FakeAgentMail) -> None:
     result = email_sender(make_input())
 
-    [message] = smtp.sent
-    assert message["From"] == SENDER
-    assert message["To"] == "reader@example.com"
-    assert message["Subject"] == "Hello"
-    assert message["Date"]
-    assert message.get_content_type() == "text/plain"
-    assert message.get_content().strip() == "Body"
+    [request] = server.requests
+    assert (request.method, str(request.url)) == ("POST", SEND_URL)
+    assert request.headers["Authorization"] == f"Bearer {KEY}"
+    assert json.loads(request.content) == {"to": RECIPIENT, "subject": "Hello", "text": "Body"}
+    assert server.client_settings[0]["timeout"] > 0
     assert result.output.ok
     assert result.output.failure is None
-    assert result.output.message_id == message["Message-ID"]
-    assert result.output.message_id.endswith("@example.com>")
+    assert result.output.message_id == SENT["message_id"]
 
 
-def test_connects_to_gmail_over_verified_tls_and_closes(smtp: FakeSMTP) -> None:
-    email_sender(make_input())
-
-    [(host, port, kwargs)] = smtp.connections
-    assert (host, port) == ("smtp.gmail.com", 465)
-    assert kwargs["context"].verify_mode == ssl.CERT_REQUIRED
-    assert kwargs["context"].check_hostname
-    assert kwargs["timeout"] > 0
-    assert smtp.logins == [(SENDER, PASSWORD)]
-    assert smtp.closed
-
-
-def test_uses_the_given_host_and_port(smtp: FakeSMTP) -> None:
-    email_sender(make_input(host="mail.example.org", port=2465))
-
-    [(host, port, _)] = smtp.connections
-    assert (host, port) == ("mail.example.org", 2465)
-
-
-def test_sends_text_and_html(smtp: FakeSMTP) -> None:
+def test_sends_text_and_html(server: FakeAgentMail) -> None:
     email_sender(make_input(html="<p>Body</p>"))
 
-    [message] = smtp.sent
-    assert message.get_content_type() == "multipart/alternative"
-    text, html = message.iter_parts()
-    assert (text.get_content_type(), text.get_content().strip()) == ("text/plain", "Body")
-    assert (html.get_content_type(), html.get_content().strip()) == ("text/html", "<p>Body</p>")
+    [request] = server.requests
+    sent = json.loads(request.content)
+    assert (sent["text"], sent["html"]) == ("Body", "<p>Body</p>")
 
 
-def test_keeps_non_ascii_text(smtp: FakeSMTP) -> None:
+def test_keeps_non_ascii_text(server: FakeAgentMail) -> None:
     result = email_sender(
         make_input(subject="Café ☕ 今日", text="Zoë — π", html="<p>naïve 🎻</p>")
     )
 
     assert result.output.ok
-    [message] = smtp.sent
-    assert message["Subject"] == "Café ☕ 今日"
-    text, html = message.iter_parts()
-    assert text.get_content().strip() == "Zoë — π"
-    assert html.get_content().strip() == "<p>naïve 🎻</p>"
+    sent = json.loads(server.requests[0].content)
+    assert sent["subject"] == "Café ☕ 今日"
+    assert (sent["text"], sent["html"]) == ("Zoë — π", "<p>naïve 🎻</p>")
+
+
+def test_the_inbox_cannot_change_the_path(
+    server: FakeAgentMail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AGENTMAIL_INBOX", "a/b?c#d@agentmail.example")
+
+    email_sender(make_input())
+
+    [request] = server.requests
+    assert request.url.raw_path == (b"/v0/inboxes/a%2Fb%3Fc%23d@agentmail.example/messages/send")
+
+
+@pytest.mark.parametrize("body", [{}, {"message_id": 7}, ["x"], "not json", ""])
+def test_accepted_without_a_message_id_is_still_sent(server: FakeAgentMail, body: object) -> None:
+    # Calling it a failure would invite a second send.
+    server.body = body
+
+    result = email_sender(make_input())
+
+    assert result.output.ok
+    assert result.output.message_id is None
 
 
 @pytest.mark.parametrize(
@@ -160,120 +148,172 @@ def test_rejects_a_line_break_in_the_subject(break_: str) -> None:
         make_input(subject=f"Hello{break_}")
 
 
-@pytest.mark.parametrize("field", ["cc", "bcc"])
-def test_has_no_cc_or_bcc(field: str) -> None:
+@pytest.mark.parametrize("field", ["cc", "bcc", "host", "port"])
+def test_has_no_cc_bcc_or_mail_server(field: str) -> None:
     with pytest.raises(ValidationError):
         make_input(**{field: "b@example.com"})
 
 
-@pytest.mark.parametrize("name", ["SMTP_USERNAME", "SMTP_PASSWORD"])
-def test_missing_credentials(smtp: FakeSMTP, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
-    monkeypatch.setenv(name, "")
+@pytest.mark.parametrize("name", ["AGENTMAIL_API_KEY", "AGENTMAIL_INBOX"])
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_missing_settings(
+    server: FakeAgentMail, monkeypatch: pytest.MonkeyPatch, name: str, value: str | None
+) -> None:
+    if value is None:
+        monkeypatch.delenv(name)
+    else:
+        monkeypatch.setenv(name, value)
+
+    result = email_sender(make_input())
+
+    assert not result.output.ok
+    assert result.output.failure == f"missing env var(s): {name}"
+    assert result.output.message_id is None
+    assert server.requests == []
+    assert result.metrics.service_calls == {}
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("AGENTMAIL_INBOX", "just-a-name"),
+        ("AGENTMAIL_API_KEY", "am_ké"),
+        ("AGENTMAIL_API_KEY", "am_a\nb"),
+    ],
+)
+def test_unusable_settings_are_named_and_not_quoted(
+    server: FakeAgentMail, monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
 
     result = email_sender(make_input())
 
     assert not result.output.ok
     assert name in result.output.failure
-    assert result.output.message_id is None
-    assert smtp.connections == []
+    assert value not in result.output.failure
+    assert server.requests == []
     assert result.metrics.service_calls == {}
 
 
-def test_username_that_is_not_an_address(smtp: FakeSMTP, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SMTP_USERNAME", "just-a-name")
-
-    result = email_sender(make_input())
-
-    assert not result.output.ok
-    assert "SMTP_USERNAME" in result.output.failure
-    assert smtp.connections == []
-
-
 @pytest.mark.parametrize(
-    ("step", "error", "reason"),
+    ("status", "body", "failure"),
     [
-        ("login", smtplib.SMTPAuthenticationError(535, b"Bad credentials"), "login rejected"),
+        (401, {}, "AgentMail rejected the key (HTTP 401)"),
         (
-            "send",
-            smtplib.SMTPRecipientsRefused({"reader@example.com": (550, b"No such user")}),
-            "550 No such user",
+            403,
+            {"code": "message_rejected"},
+            "AgentMail refused the request (HTTP 403, message_rejected)",
         ),
-        ("connect", ConnectionRefusedError("Connection refused"), "Connection refused"),
-        ("connect", TimeoutError("timed out"), "timed out"),
-        ("connect", ssl.SSLError("wrong version number"), "wrong version number"),
-        ("send", smtplib.SMTPServerDisconnected("Connection unexpectedly closed"), "closed"),
-        ("send", smtplib.SMTPDataError(554, b"Message rejected"), "554"),
+        (
+            429,
+            {"code": "rate_limit_exceeded"},
+            "AgentMail's rate or sending limit was reached (HTTP 429, rate_limit_exceeded)",
+        ),
+        (500, "<html>Oops</html>", "AgentMail server error (HTTP 500)"),
+        (503, ["busy"], "AgentMail server error (HTTP 503)"),
+        (400, {"code": 4}, "AgentMail didn't accept the email (HTTP 400)"),
+        (404, {"code": "not_found"}, "AgentMail didn't accept the email (HTTP 404, not_found)"),
+        (302, "", "AgentMail didn't accept the email (HTTP 302)"),
     ],
 )
-def test_failures_are_returned_not_raised(
-    smtp: FakeSMTP, step: str, error: BaseException, reason: str
+def test_a_refused_send_is_returned_and_not_retried(
+    server: FakeAgentMail, status: int, body: object, failure: str
 ) -> None:
-    smtp.errors[step] = error
+    server.status, server.body = status, body
+    server.headers = {"Retry-After": "1", "Location": "https://elsewhere.example/"}
 
     result = email_sender(make_input())
 
     assert not result.output.ok
-    assert reason in result.output.failure
+    assert result.output.failure == failure
     assert result.output.message_id is None
-    assert smtp.sent == []
-    assert result.metrics.service_calls == {"smtp": 1}
-    assert smtp.closed or step == "connect"
+    assert len(server.requests) == 1
+    assert result.metrics.service_calls == {"agentmail": 1}
 
 
 @pytest.mark.parametrize(
-    "error", [smtplib.SMTPServerDisconnected("gone"), smtplib.SMTPResponseException(421, b"bye")]
+    "error",
+    [
+        httpx.ConnectTimeout(f"timed out {SEND_URL}"),
+        httpx.ReadTimeout(f"timed out {SEND_URL}"),
+        httpx.ConnectError(f"refused {KEY} {INBOX} {RECIPIENT}"),
+        httpx.RemoteProtocolError(f"closed {KEY}"),
+    ],
 )
-def test_an_error_while_closing_does_not_undo_a_send(smtp: FakeSMTP, error: Exception) -> None:
-    smtp.errors["quit"] = error
+def test_no_reply_is_returned_and_not_retried(server: FakeAgentMail, error: Exception) -> None:
+    server.error = error
 
     result = email_sender(make_input())
 
-    assert result.output.ok
-    assert smtp.closed
+    assert not result.output.ok
+    assert result.output.failure == f"no reply from AgentMail ({type(error).__name__})"
+    assert result.output.message_id is None
+    assert len(server.requests) == 1
+    assert result.metrics.service_calls == {"agentmail": 1}
 
 
-@pytest.mark.parametrize(
-    ("step", "error"),
-    [
-        ("login", smtplib.SMTPAuthenticationError(535, f"bad {PASSWORD}".encode())),
-        ("login", smtplib.SMTPException(f"server echoed {PASSWORD}")),
-        ("send", smtplib.SMTPDataError(554, f"echo {PASSWORD}".encode())),
-        ("connect", OSError(f"oops {PASSWORD}")),
-    ],
-)
-def test_password_never_appears(
-    smtp: FakeSMTP,
+@pytest.mark.parametrize("status", [400, 401, 403, 429, 500])
+@pytest.mark.parametrize("secret", [KEY, INBOX, RECIPIENT, "plainletterkey"])
+def test_a_reply_that_repeats_a_secret_is_not_quoted(
+    server: FakeAgentMail,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     capsys: pytest.CaptureFixture[str],
-    step: str,
-    error: Exception,
+    status: int,
+    secret: str,
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    smtp.errors[step] = error
+    if secret == "plainletterkey":  # a key that looks like one of AgentMail's error codes
+        monkeypatch.setenv("AGENTMAIL_API_KEY", secret)
+    server.status = status
+    server.body = {
+        "name": secret,
+        "code": secret,
+        "message": f"Recipient(s) blocked: {secret}",
+        "errors": [{"path": secret, "message": secret}],
+        "fix": secret,
+    }
+    server.headers = {"X-Echo": secret}
 
     result = email_sender(make_input())
 
     assert not result.output.ok
-    assert PASSWORD not in result.model_dump_json()
-    assert PASSWORD not in caplog.text
-    assert PASSWORD not in "".join(capsys.readouterr())
+    assert secret not in result.model_dump_json()
+    assert secret not in "".join(capsys.readouterr())
+    assert secret not in caplog.text
 
 
-def test_non_ascii_password_is_not_quoted(smtp: FakeSMTP, monkeypatch: pytest.MonkeyPatch) -> None:
-    # smtplib can only send ASCII credentials; its error would quote the offending character.
-    smtp.errors["login"] = UnicodeEncodeError("ascii", "ab\xa0cd", 2, 3, "ordinal not in range")
+def test_the_inbox_is_not_logged(server: FakeAgentMail, caplog: pytest.LogCaptureFixture) -> None:
+    # httpx logs every request's URL at INFO, and this one holds the inbox.
+    caplog.set_level(logging.DEBUG)
 
-    result = email_sender(make_input())
+    email_sender(make_input())
 
-    assert not result.output.ok
-    assert "ASCII" in result.output.failure
-    assert "\\xa0" not in result.output.failure
+    assert INBOX not in caplog.text
 
 
-def test_reports_metrics(smtp: FakeSMTP) -> None:
+def test_other_requests_are_still_logged(
+    server: FakeAgentMail, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    httpx.Client().get("https://other.example/page")
+
+    assert "https://other.example/page" in caplog.text
+
+
+def test_a_missing_extra_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = importlib.util.find_spec("components.email_sender.email_sender")
+    monkeypatch.setitem(sys.modules, "httpx", None)  # makes `import httpx` fail
+
+    with pytest.raises(ImportError, match="uv sync --extra email"):
+        found.loader.exec_module(importlib.util.module_from_spec(found))
+
+
+def test_reports_metrics(server: FakeAgentMail) -> None:
     result = email_sender(make_input())
 
     assert result.metrics.duration_s > 0
     assert result.metrics.cost_usd == 0.0
     assert result.metrics.llm_calls == 0
-    assert result.metrics.service_calls == {"smtp": 1}
+    assert result.metrics.service_calls == {"agentmail": 1}

@@ -4,27 +4,13 @@ Details for using and changing this component. Start with [`README.md`](README.m
 
 ## Dependencies
 
-- **Install:** no extra needed
-- **Packages:** none (`smtplib`, `email` and `ssl` from the standard library; `pydantic` for the
-  models)
+- **Install:** `uv sync --extra email`
+- **Packages:** `httpx`, `pydantic`
 - **Components:** none
-- **Env vars and services:** an SMTP account, in `SMTP_USERNAME` (also the sender, so it must be an
-  email address) and `SMTP_PASSWORD`. The component does not read `.env`, so load them into the
-  environment first. `host` and `port` must accept TLS from the start of the connection (usually
-  port 465); STARTTLS on port 587 is not supported.
-
-### Gmail app password
-
-Gmail refuses your normal password over SMTP. Create an app password instead:
-
-1. Turn on [2-Step Verification](https://myaccount.google.com/security) for the Google account.
-2. Open [App passwords](https://myaccount.google.com/apppasswords), enter a name such as
-   `workflow-factory`, and select **Create**.
-3. Copy the 16-character password into `.env` as `SMTP_PASSWORD`, without the spaces, and set
-   `SMTP_USERNAME` to the Gmail address.
-
-The page isn't offered for some accounts, such as work or school accounts whose administrator
-turned it off. You can revoke an app password on the same page at any time.
+- **Env vars and services:** AgentMail, with an API key in `AGENTMAIL_API_KEY` and the sending
+  inbox's address in `AGENTMAIL_INBOX`. The component does not read `.env`, so load them into the
+  environment first. Create both in the [AgentMail console](https://console.agentmail.to), and limit
+  the key to sending from that one inbox.
 
 ## Using it in LangGraph
 
@@ -62,7 +48,14 @@ graph.add_node("send_email", send_email)
 An input that isn't one valid address, or has a line break in the subject, raises a pydantic
 `ValidationError`.
 
+### Keeping addresses and the key out of logs
+
+`failure` may be printed in public logs, so it is built from the HTTP status and AgentMail's error
+code only, never from the reply's text or an exception's message. The inbox is part of the request's
+URL, which `httpx` logs at INFO, so the component drops that one log line.
+
 ### Tests
 
-The integration test is disabled for now: remove its `skip` mark to run it. It sends one real email to `TEST_EMAIL_RECIPIENT`, and fails if that or either
-credential is missing: `uv run pytest -m integration components/email_sender`.
+The integration test sends one real email to `AGENTMAIL_TEST_EMAIL_RECIPIENT`, and fails if that,
+the key or the inbox is missing: `make integration-test name=email_sender`. It counts towards the
+free plan's daily limit.

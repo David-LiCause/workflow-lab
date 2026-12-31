@@ -388,7 +388,7 @@ class Sender:
     def __call__(self, input):
         self.sent.append(input)
         output = EmailSenderOutput(ok=self.failure is None, failure=self.failure)
-        return Result(output=output, metrics=Metrics(service_calls={"smtp": 1}))
+        return Result(output=output, metrics=Metrics(service_calls={"agentmail": 1}))
 
 
 @pytest.fixture(autouse=True)
@@ -558,7 +558,7 @@ def test_the_digest_is_saved_and_sent_to_the_setting(context, sender, monkeypatc
     assert (sent.text, sent.html) == saved(context)
     assert sent.subject == state["subject"]
     assert state["email_status"] == "sent"
-    assert any(m.service_calls.get("smtp") for m in state["metrics"])
+    assert any(m.service_calls.get("agentmail") for m in state["metrics"])
 
 
 @pytest.mark.parametrize(("send", "recipient"), [(False, RECIPIENT), (True, ""), (True, "  ")])
@@ -585,12 +585,12 @@ def test_a_bad_recipient_is_an_error(context, sender, monkeypatch) -> None:
 
 def test_a_failed_send_keeps_the_digest_and_tables(context, sender, monkeypatch) -> None:
     monkeypatch.setenv(RECIPIENT_VAR, RECIPIENT)
-    sender.failure = "login rejected"
+    sender.failure = "AgentMail rejected the key (HTTP 401)"
 
     state = graph.invoke({}, context=context)
 
-    assert state["errors"] == ["email not sent: login rejected"]
-    assert state["email_status"] == "not sent: login rejected"
+    assert state["errors"] == ["email not sent: AgentMail rejected the key (HTTP 401)"]
+    assert state["email_status"] == "not sent: AgentMail rejected the key (HTTP 401)"
     assert saved(context)
     assert context.database.read(EVENTS_TABLE, Event)
 

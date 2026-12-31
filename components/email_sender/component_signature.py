@@ -32,8 +32,6 @@ class EmailSenderInput(BaseModel):
     subject: str = Field(description="Subject line.")
     text: str = Field(description="Plain-text body.")
     html: str | None = Field(None, description="HTML version of the body.")
-    host: str = Field("smtp.gmail.com", description="Mail server.")
-    port: int = Field(465, ge=1, le=65535, description="Mail server port.")
 
     @field_validator("to")
     @classmethod
@@ -53,6 +51,6 @@ class EmailSenderInput(BaseModel):
 class EmailSenderOutput(BaseModel):
     """Whether the email was sent. Metrics come separately, in Result.metrics."""
 
-    ok: bool = Field(description="Whether the server accepted the email.")
+    ok: bool = Field(description="Whether AgentMail accepted the email.")
     message_id: str | None = Field(None, description="The sent email's ID.")
     failure: str | None = Field(None, description="Why it wasn't sent.")
