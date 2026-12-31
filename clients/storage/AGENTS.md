@@ -5,9 +5,11 @@ Details for using and changing this client. Start with [`README.md`](README.md).
 ## Dependencies
 
 - **Install:** `uv sync --extra storage`
-- **Packages:** `fsspec`
-- **Env vars and services:** none for local paths. Cloud backends (`s3fs`, `gcsfs`) and their
-  credentials are yours to add; integration tests come with cloud backend support.
+- **Packages:** `fsspec`, `s3fs`
+- **Env vars and services:** none for local paths. An `s3://` root needs `STORAGE_S3_ENDPOINT_URL`,
+  `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` and an existing
+  bucket on S3 or an S3-compatible service such as Supabase Storage. The integration test also
+  needs `TEST_STORAGE_ROOT`. Other backends (`gcsfs`) and their credentials are yours to add.
 
 ## Using it in LangGraph
 
@@ -42,6 +44,19 @@ def load_latest_report(state: State, runtime: Runtime[Context]) -> dict:
 Paths are relative to the root. Anything that escapes it (`..`, absolute paths) raises
 `PathEscapesRootError`.
 
+S3 differs from a local disk, so `storage.py` handles it apart:
+
+- **No `makedirs`:** `s3fs` creates a missing bucket there.
+- **No `isfile`:** it answers `False` to any error, including refused access, so `info` is used.
+- **No listing cache:** it would hide files that something else has just written.
+
+The `STORAGE_S3_*` variables are read when `Storage` is created, and `.env` isn't loaded here:
+workflow entry points and tests load it. The S3 keys give access to every bucket in a Supabase
+project, so never log them or put them in a `Context` field or graph state.
+
+The integration test is free on Supabase's free plan, takes about 10 seconds, and deletes its files
+through `s3fs`, as the client has no delete method.
+
 ## Reference
 
 <!-- interface:start (generated: standards/conformance-tests/client_interface.py) -->
@@ -72,6 +87,7 @@ Read, write and list files relative to a root path or URL.
 
 | Error | Raised when |
 | --- | --- |
+| `MissingSettingsError` | An ``s3://`` root was given without all the ``STORAGE_S3_*`` env vars. |
 | `PathEscapesRootError` | A path or pattern resolves outside the storage root. |
 
 <!-- interface:end -->

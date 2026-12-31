@@ -1,20 +1,20 @@
 ---
-requires_integration_tests: false  # talks to an API, website or database
+requires_integration_tests: true  # talks to an API, website or database
 ---
 
 # storage
 
 ## Description
 
-Read, write and list files through one interface, rooted at a local path now and an `s3://` or
-`gs://` URL later. Switching is a config change. Rules are in [SPEC.md](SPEC.md).
+Read, write and list files through one interface, rooted at a local path or an `s3://` URL, such
+as a bucket in Supabase Storage. Switching is a config change. Rules are in [SPEC.md](SPEC.md).
 
 ## Use cases
 
 - Keep a run's raw inputs, such as fetched pages and API responses, so a run can be replayed or
   debugged.
 - Write outputs such as Markdown reports and digests, and list or load the latest one.
-- Start in a local folder and move to S3 or GCS by changing only the root URL.
+- Start in a local folder and move to S3 or Supabase Storage by changing only the root URL.
 
 <!-- interface:start (generated: standards/conformance-tests/client_interface.py) -->
 
@@ -28,7 +28,7 @@ Storage(root)
 
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
-| `root` | text or path | required | The folder files are kept in: a local path, or later a URL such as `s3://bucket/folder`. |
+| `root` | text or path | required | The folder files are kept in: a local path or a URL such as `s3://bucket/folder`. An `s3://` root is reached with the `STORAGE_S3_*` env vars. |
 
 ### Methods
 
@@ -49,7 +49,7 @@ Storage(root)
 ```python
 from clients.storage import Storage
 
-store = Storage("data")  # later: Storage("s3://my-bucket/health-tech")
+store = Storage("data")  # or Storage("s3://my-bucket/health-tech")
 store.write_text("snapshots/vc/a16z_2026-11-20.md", "# a16z portfolio\n...")
 
 store.list("snapshots/vc/*.md")  # ["snapshots/vc/a16z_2026-11-20.md"]
@@ -57,19 +57,33 @@ path = store.latest("research/incumbents_*.md")
 report = store.read_text(path) if path else ""
 ```
 
+For an `s3://` root, set these first, in `.env` for example. For Supabase Storage, take them from
+its [S3 settings](https://supabase.com/docs/guides/storage/s3/authentication), and create the
+bucket there too.
+
+| Env var | What it is |
+| --- | --- |
+| `STORAGE_S3_ENDPOINT_URL` | The service's S3 address, e.g. `https://<project-ref>.storage.supabase.co/storage/v1/s3` |
+| `STORAGE_S3_REGION` | The project's or bucket's region |
+| `STORAGE_S3_ACCESS_KEY_ID` | An S3 access key |
+| `STORAGE_S3_SECRET_ACCESS_KEY` | Its secret |
+
 ## Integration tests
 
-**Not applicable:** it uses only the local disk, which the unit tests cover.
-
-**Planned**, once a workflow stores its files in the cloud:
-
-- **Works with a real bucket:** writes, lists and reads back a text file and a binary file in a test
-  S3 or Google Cloud Storage bucket. Passes when both come back unchanged.
+- **Works with a real bucket:** writes, lists and reads back a text file and a binary file in a new
+  folder of `TEST_STORAGE_ROOT`, then deletes them. Passes when both come back unchanged and are
+  listed as soon as they're written.
 
 ## Limitations
 
-- Only local folders are supported today. S3 and Google Cloud Storage need a package and credentials
-  you add yourself, and aren't tested yet.
+- `s3://` roots are tested against Supabase Storage only, not AWS. Google Cloud Storage needs a
+  package and credentials you add yourself, and isn't tested.
+- `s3://` roots read only the `STORAGE_S3_*` env vars, not AWS credentials such as
+  `AWS_ACCESS_KEY_ID` or `~/.aws`.
+- Supabase refuses some characters in file names, including accented letters, `[`, `%`, `#` and
+  `?`. Using one raises `OSError`.
+- The bucket must already exist: it's never created. Writing to or listing a missing one raises
+  `FileNotFoundError`.
 - Writing replaces an existing file without a warning.
 - `latest` goes by the date in the file's name, not when it was saved, and skips files with no date.
 - Files can't be deleted.

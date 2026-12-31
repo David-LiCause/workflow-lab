@@ -27,6 +27,7 @@ fda = [
 ]
 storage = [
     "fsspec>=2026.9.0",
+    "s3fs>=2026.9.0",
 ]
 db = [
     "psycopg[binary]>=3.3.9",
