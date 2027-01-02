@@ -37,7 +37,7 @@ Each folder under `workflows/` and `apps/` is a uv workspace member with its own
 | --- | --- | --- |
 | [`database`](clients/database/README.md) | Store and read Pydantic rows in a SQL database: SQLite now, Postgres later by changing the URL | `db` |
 | [`llm`](clients/llm/README.md) | Claude, OpenAI, Gemini and other models, through OpenRouter: text, structured and web-search replies | `llm` |
-| [`storage`](clients/storage/README.md) | Read, write and list files under one root: local path now, `s3://` / `gs://` later | `storage` |
+| [`storage`](clients/storage/README.md) | Read, write and list files under one root: a local path or `s3://` (such as Supabase Storage) now, `gs://` later | `storage` |
 
 ### Components
 

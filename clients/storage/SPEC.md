@@ -3,12 +3,15 @@
 ## 1. Purpose
 
 Read, write and list files through one interface, rooted at a base location. The root is a local
-path today and an `s3://` or `gs://` URL later, with no change to calling code.
+path or an `s3://` URL today, and a `gs://` URL later, with no change to calling code.
 
 ## 2. Interface
 
 ```python
 class PathEscapesRootError(ValueError): ...
+
+
+class MissingSettingsError(ValueError): ...
 
 
 class Storage:
@@ -28,7 +31,7 @@ class Storage:
 ## 3. Inputs and outputs
 
 - `root`: a local path (`"data"`, `Path("data")`, `"~/data"`) or a URL (`"memory://x"`,
-  later `"s3://bucket/prefix"`, `"gs://bucket/prefix"`). A string with no `://` is a local path.
+  `"s3://bucket/prefix"`, later `"gs://bucket/prefix"`). A string with no `://` is a local path.
 - `path`: a string relative to the root, using `/` separators (`"research/incumbents_2026-11-20.md"`).
 - `pattern`: a glob relative to the root (`"research/incumbents_*.md"`, `"snapshots/**/*.md"`).
 - `list` and `latest` return paths relative to the root, with `/` separators.
@@ -59,7 +62,18 @@ class Storage:
 - **R11** The same code works against any fsspec backend: a local path and a URL such as
   `memory://` give identical results for R1 to R10.
 - **R12** If `fsspec` is not installed, constructing `Storage` raises `ImportError` with a message
-  that says to install the `storage` extra.
+  that says to install the `storage` extra. The same applies to an `s3://` root without `s3fs`.
+- **R13** An `s3://` root (or `s3a://`) connects with the endpoint, region, access key ID and
+  secret in the `STORAGE_S3_*` env vars, using path-style addresses, and with no other
+  credentials. If any is unset or empty, constructing `Storage` raises `MissingSettingsError`,
+  which names every missing variable and shows no values. Other roots need none of them.
+- **R14** A bucket is never created. On S3, a write only puts the file, as there are no folders to
+  make. With a bucket that doesn't exist, `write_*` and `list` raise `FileNotFoundError` and
+  `exists` is `False`.
+- **R15** S3 listings aren't cached, so a file that was just written, by this instance or any
+  other, shows up straight away in `exists` and `list`.
+- **R16** On S3, an error other than a missing file (refused access, a file name the service
+  rejects) is raised, not reported as a missing file.
 
 ## 5. Errors
 
@@ -68,16 +82,20 @@ class Storage:
 | `PathEscapesRootError` (a `ValueError`) | R2, R3 |
 | `FileNotFoundError` | R5 |
 | `ImportError` | R12 |
+| `MissingSettingsError` (a `ValueError`) | R13 |
 | `UnicodeDecodeError` | `read_text` on a file that is not valid UTF-8 (not handled) |
 
 Backend errors (permissions, network) propagate unchanged.
 
 ## 6. Config and dependencies
 
-- Optional extra `storage`: `fsspec`. Install with `uv sync --extra storage`.
-- No env vars. Cloud backends (`s3fs`, `gcsfs`) and their credentials are the caller's to install
-  and configure, and are not installed by this project yet.
+- Optional extra `storage`: `fsspec` and `s3fs`. Install with `uv sync --extra storage`.
+- `s3://` roots: `STORAGE_S3_ENDPOINT_URL`, `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY_ID`,
+  `STORAGE_S3_SECRET_ACCESS_KEY` (R13). Local paths need no env vars.
+- Other cloud backends (such as `gcsfs`) and their credentials are the caller's to install and
+  configure.
 
 ## 7. Out of scope
 
-Downloading from URLs, unzipping, caching, versioning, and managing cloud credentials.
+Downloading from URLs, unzipping, caching, versioning, deleting files, public links, creating
+buckets, and managing cloud credentials.

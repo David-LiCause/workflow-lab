@@ -1,4 +1,4 @@
-"""Tests for the storage component. Rules R1-R12 are defined in SPEC.md.
+"""Tests for the storage component. Rules R1-R16 are defined in SPEC.md.
 
 Most tests run against both a local folder (tmp_path) and fsspec's in-memory filesystem (R11).
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from clients.storage import PathEscapesRootError, Storage
+from clients.storage import MissingSettingsError, PathEscapesRootError, Storage
 
 
 @pytest.fixture(params=["local", "memory"])
@@ -280,3 +280,136 @@ def test_r12_missing_fsspec_gives_helpful_import_error(
     monkeypatch.setitem(sys.modules, "fsspec", None)
     with pytest.raises(ImportError, match="storage"):
         Storage(tmp_path)
+
+
+# R13: an s3:// root is configured from the STORAGE_S3_* variables. No network: signing a URL and
+# the stand-in for S3 calls both happen on this machine.
+
+S3_SETTINGS = {
+    "STORAGE_S3_ENDPOINT_URL": "https://project.storage.example.test/storage/v1/s3",
+    "STORAGE_S3_REGION": "eu-test-1",
+    "STORAGE_S3_ACCESS_KEY_ID": "fake-key-id",
+    "STORAGE_S3_SECRET_ACCESS_KEY": "fake-secret-value",
+}
+
+
+@pytest.fixture
+def s3_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in S3_SETTINGS.items():
+        monkeypatch.setenv(name, value)
+
+
+def fake_s3_calls(
+    store: Storage, monkeypatch: pytest.MonkeyPatch, error: Exception | None = None
+) -> list[str]:
+    """Replace the store's S3 requests with a stand-in. Returns the requests it gets."""
+    calls: list[str] = []
+
+    async def call(method: str, *args: object, **kwargs: object) -> dict:
+        calls.append(method)
+        if error:
+            raise error
+        return {}
+
+    monkeypatch.setattr(store._fs, "_call_s3", call)
+    return calls
+
+
+def test_r13_s3_root_uses_the_endpoint_region_keys_and_path_style(
+    s3_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "someone-elses-key")
+    store = Storage("s3://my-bucket/my-folder")
+    url = store._fs.url("my-bucket/my-folder/a.txt")
+    # Path style: the bucket is in the path, not the host name.
+    assert url.startswith(
+        "https://project.storage.example.test/storage/v1/s3/my-bucket/my-folder/a.txt?"
+    )
+    assert "fake-key-id" in url and "eu-test-1" in url
+    assert "someone-elses-key" not in url
+    assert store.root == "s3://my-bucket/my-folder"
+
+
+@pytest.mark.parametrize("name", list(S3_SETTINGS))
+def test_r13_missing_setting_is_named(
+    s3_env: None, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.delenv(name)
+    with pytest.raises(MissingSettingsError, match=name):
+        Storage("s3://my-bucket")
+
+
+def test_r13_every_missing_setting_is_named_and_no_value_is_shown(
+    s3_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("STORAGE_S3_REGION")
+    monkeypatch.setenv("STORAGE_S3_ACCESS_KEY_ID", "")  # empty counts as missing
+    with pytest.raises(MissingSettingsError) as error:
+        Storage("s3://my-bucket")
+    message = str(error.value)
+    assert "STORAGE_S3_REGION" in message and "STORAGE_S3_ACCESS_KEY_ID" in message
+    assert "STORAGE_S3_ENDPOINT_URL" not in message
+    assert not any(value in message for value in S3_SETTINGS.values())
+
+
+def test_r13_missing_settings_error_is_a_value_error() -> None:
+    assert issubclass(MissingSettingsError, ValueError)
+
+
+def test_r13_local_root_needs_no_s3_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for name in S3_SETTINGS:
+        monkeypatch.delenv(name, raising=False)
+    Storage(tmp_path).write_text("a.txt", "x")
+
+
+# R14: writing to S3 only puts the file: it never creates a bucket
+
+
+@pytest.mark.parametrize("root", ["s3://my-bucket", "s3://my-bucket/my-folder"])
+def test_r14_write_never_creates_a_bucket(
+    s3_env: None, monkeypatch: pytest.MonkeyPatch, root: str
+) -> None:
+    store = Storage(root)
+    calls = fake_s3_calls(store, monkeypatch)
+    store.write_text("deep/er/a.txt", "x")
+    assert calls == ["put_object"]
+
+
+# R15: S3 listings aren't cached, so a new file shows up straight away
+
+
+def test_r15_s3_listings_are_not_cached(s3_env: None) -> None:
+    assert Storage("s3://my-bucket")._fs.dircache.use_listings_cache is False
+
+
+# R16: S3 errors other than a missing file aren't reported as one
+
+
+@pytest.mark.parametrize("method", ["exists", "read_bytes", "read_text"])
+def test_r16_refused_access_is_not_reported_as_missing(
+    s3_env: None, monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    store = Storage("s3://my-bucket/my-folder")
+    fake_s3_calls(store, monkeypatch, error=PermissionError("Access Denied"))
+    with pytest.raises(PermissionError):
+        getattr(store, method)("a.txt")
+
+
+def test_r16_missing_s3_file_is_reported_as_missing(
+    s3_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = Storage("s3://my-bucket/my-folder")
+    fake_s3_calls(store, monkeypatch, error=FileNotFoundError("Not Found"))
+    assert store.exists("a.txt") is False
+    with pytest.raises(FileNotFoundError, match="a.txt"):
+        store.read_bytes("a.txt")
+
+
+def test_r12_missing_s3fs_gives_helpful_import_error(
+    s3_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "s3fs", None)
+    with pytest.raises(ImportError, match="storage"):
+        Storage("s3://my-bucket")
