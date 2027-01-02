@@ -20,7 +20,7 @@ def test_lists_every_component():
         "web_research",
         "web_scraper",
     }
-    assert by_name["email_sender"].extra is None
+    assert by_name["email_sender"].extra == "email"
     assert by_name["text_to_structured_data"].extra == "llm"
     assert by_name["web_research"].extra == "llm"
     assert by_name["web_scraper"].extra == "scraper"

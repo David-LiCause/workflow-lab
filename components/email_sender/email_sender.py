@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import os
-import smtplib
-import ssl
+import re
 import time
-from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
+from urllib.parse import quote
 
 from components.email_sender.component_signature import (
     EmailSenderInput,
@@ -16,35 +15,53 @@ from components.email_sender.component_signature import (
 )
 from components.metrics import Metrics, Result
 
-USERNAME_ENV = "SMTP_USERNAME"
-PASSWORD_ENV = "SMTP_PASSWORD"
-TIMEOUT_S = 30
+try:
+    import httpx
+except ImportError as exc:
+    raise ImportError(
+        "email_sender needs httpx. Install the `email` extra: `uv sync --extra email`."
+    ) from exc
+
+KEY_VAR = "AGENTMAIL_API_KEY"
+INBOX_VAR = "AGENTMAIL_INBOX"
+API_URL = "https://api.agentmail.to/v0/inboxes"
+TIMEOUT_S = 30.0
+
+# AgentMail's machine-readable error codes, such as "message_rejected".
+_ERROR_CODE = re.compile(r"[a-z]+(?:_[a-z]+)*")
+
+
+def _is_not_a_send(record: logging.LogRecord) -> bool:
+    return API_URL not in record.getMessage()
+
+
+# httpx logs each request's URL, which here holds the inbox's address.
+logging.getLogger("httpx").addFilter(_is_not_a_send)
 
 
 def email_sender(input: EmailSenderInput) -> Result[EmailSenderOutput]:
-    """Send one email to one recipient through an SMTP server, over TLS.
+    """Send one email to one recipient through AgentMail's API.
 
-    The login is read from the SMTP_USERNAME and SMTP_PASSWORD env vars, and SMTP_USERNAME is the
-    sender. Missing credentials, a rejected login, a refused recipient or a connection error
-    return `ok=False` with the reason rather than raising.
+    The API key is read from the AGENTMAIL_API_KEY env var, and the sending inbox (its address)
+    from AGENTMAIL_INBOX. Missing settings, a rejected key, a refused email or no reply return
+    `ok=False` with the reason rather than raising. A failed send isn't retried.
     """
     start = time.perf_counter()
-    username = os.environ.get(USERNAME_ENV, "")
-    password = os.environ.get(PASSWORD_ENV, "")
+    key = os.environ.get(KEY_VAR, "").strip()
+    inbox = os.environ.get(INBOX_VAR, "").strip()
     service_calls: dict[str, int] = {}
     message_id = None
 
-    missing = [n for n, v in ((USERNAME_ENV, username), (PASSWORD_ENV, password)) if not v]
+    missing = [n for n, v in ((KEY_VAR, key), (INBOX_VAR, inbox)) if not v]
     if missing:
         failure = f"missing env var(s): {', '.join(missing)}"
-    elif not is_address(username):
-        failure = f"{USERNAME_ENV} must be an email address, since it is the sender"
+    elif not (key.isascii() and key.isprintable()):
+        failure = f"{KEY_VAR} must be plain ASCII on one line"
+    elif not is_address(inbox):
+        failure = f"{INBOX_VAR} must be an email address, since it is the sender"
     else:
-        message = _message(input, sender=username)
-        service_calls = {"smtp": 1}
-        failure = _send(message, input.host, input.port, username, password)
-        if failure is None:
-            message_id = str(message["Message-ID"])
+        service_calls = {"agentmail": 1}
+        message_id, failure = _send(input, key, inbox)
 
     output = EmailSenderOutput(ok=failure is None, message_id=message_id, failure=failure)
     metrics = Metrics(
@@ -53,51 +70,45 @@ def email_sender(input: EmailSenderInput) -> Result[EmailSenderOutput]:
     return Result(output=output, metrics=metrics)
 
 
-def _message(input: EmailSenderInput, *, sender: str) -> EmailMessage:
-    message = EmailMessage()
-    message["From"] = sender
-    message["To"] = input.to
-    message["Subject"] = input.subject
-    message["Date"] = formatdate()
-    # The sender's domain, not this machine's hostname.
-    message["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2])
-    # Quoted-printable is ASCII on the wire, so it needs no 8-bit support from the server.
-    message.set_content(input.text, cte="quoted-printable")
-    if input.html is not None:
-        message.add_alternative(input.html, subtype="html", cte="quoted-printable")
-    return message
-
-
-def _send(message: EmailMessage, host: str, port: int, username: str, password: str) -> str | None:
-    """Send over one connection; return why it failed, or None."""
+def _send(input: EmailSenderInput, key: str, inbox: str) -> tuple[str | None, str | None]:
+    """Make the one request; return the message's ID, and why it failed or None."""
+    url = f"{API_URL}/{quote(inbox, safe='@')}/messages/send"
+    body = input.model_dump(exclude_none=True)
     try:
-        smtp = smtplib.SMTP_SSL(host, port, timeout=TIMEOUT_S, context=ssl.create_default_context())
-        try:
-            smtp.login(username, password)
-            smtp.send_message(message)
-        finally:
-            _close(smtp)
-    except smtplib.SMTPAuthenticationError as e:
-        # The server's text is left out, in case it repeats what was sent.
-        return f"login rejected by {host} (SMTP {e.smtp_code})"
-    except smtplib.SMTPRecipientsRefused as e:
-        replies = "; ".join(f"{code} {_decode(text)}" for code, text in e.recipients.values())
-        return f"recipient refused: {replies}".replace(password, "***")
-    except UnicodeEncodeError:
-        # Its message quotes the character, which may be part of the password.
-        return f"{USERNAME_ENV} and {PASSWORD_ENV} must be plain ASCII"
-    except OSError as e:  # includes every smtplib.SMTPException, TLS errors and timeouts
-        return f"{type(e).__name__}: {e}".replace(password, "***")
-    return None
+        with httpx.Client(headers={"Authorization": f"Bearer {key}"}, timeout=TIMEOUT_S) as client:
+            response = client.post(url, json=body)
+    except httpx.HTTPError as exc:
+        # Only the type: the message can quote the URL, which holds the inbox.
+        return None, f"no reply from AgentMail ({type(exc).__name__})"
+    if response.is_success:
+        return _field(response, "message_id"), None
+    return None, _reason(response, key)
 
 
-def _close(smtp: smtplib.SMTP_SSL) -> None:
-    """Say goodbye. An error here must not turn a sent message into a failure (and a resend)."""
+def _reason(response: httpx.Response, key: str) -> str:
+    """Why AgentMail refused. Its reply's text is left out, in case it repeats the key or an
+    address; only the status and its error code are kept."""
+    status = response.status_code
+    if status == 401:
+        what = "AgentMail rejected the key"
+    elif status == 403:
+        what = "AgentMail refused the request"
+    elif status == 429:
+        what = "AgentMail's rate or sending limit was reached"
+    elif status >= 500:
+        what = "AgentMail server error"
+    else:
+        what = "AgentMail didn't accept the email"
+    code = _field(response, "code")
+    if code and _ERROR_CODE.fullmatch(code) and code not in key:
+        return f"{what} (HTTP {status}, {code})"
+    return f"{what} (HTTP {status})"
+
+
+def _field(response: httpx.Response, name: str) -> str | None:
+    """A text field of the reply's JSON object, or None."""
     try:
-        smtp.quit()
-    except OSError:
-        smtp.close()
-
-
-def _decode(text: bytes | str) -> str:
-    return text.decode("utf-8", errors="replace") if isinstance(text, bytes) else text
+        value = response.json().get(name)
+    except (ValueError, AttributeError):  # not JSON, or not an object
+        return None
+    return value if isinstance(value, str) else None

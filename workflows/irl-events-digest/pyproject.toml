@@ -8,7 +8,7 @@ dependencies = [
     "langgraph>=1.2.24",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
-    "workflow-factory[db,llm,scraper,storage]",
+    "workflow-factory[db,email,llm,scraper,storage]",
 ]
 
 [build-system]

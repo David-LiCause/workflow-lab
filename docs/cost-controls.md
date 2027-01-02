@@ -36,9 +36,10 @@ These don't charge per call, but their account settings can lead to a bill.
 | --- | --- |
 | Claude subscription (coding agents) | Turning off extra usage, or capping it |
 | Supabase (database) | Staying on the free plan, or keeping the spend cap on if it's a paid plan |
+| AgentMail (email) | Staying on the free plan: 100 emails a day, 3,000 a month, each with a "Sent via AgentMail" footer |
 | GitHub Actions | Setting the Actions budget to $0. Public repos are free; private ones get a monthly allowance |
 
-The FDA, SEC, arXiv and Gmail services are free.
+The FDA, SEC and arXiv services are free.
 
 ## Rules for agents
 
