@@ -4,9 +4,11 @@ a SQLite file. No network, keys or real LLM calls."""
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import threading
 import time as clock
+import warnings
 from datetime import UTC, date, datetime, time
 from urllib.parse import parse_qs, urlsplit
 
@@ -14,7 +16,9 @@ import pytest
 from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
+from clients.database import Database
 from clients.llm import BudgetExceededError
+from clients.storage import Storage
 from components.email_sender import EmailSenderOutput
 from components.metrics import Metrics, Result
 from components.web_scraper import WebScraperOutput
@@ -22,6 +26,7 @@ from irl_events_digest import context as context_module
 from irl_events_digest.context import EASTERN, RECIPIENT_VAR, Context, today_eastern
 from irl_events_digest.digest import nodes, venture_lane
 from irl_events_digest.digest import reading as reading_module
+from irl_events_digest.digest.__main__ import main
 from irl_events_digest.digest.events import (
     clean_markdown,
     eastern,
@@ -763,3 +768,214 @@ def test_a_later_run_date_saves_a_second_digest(context) -> None:
     graph.invoke({}, context=context.model_copy(update={"run_date": date(2026, 12, 25)}))
 
     assert len(context.storage.list("digests/*")) == 4
+
+
+# `--scheduled`: runs nobody watches, with public logs.
+
+SECRETS = {
+    "OPENROUTER_API_KEY": "secret-openrouter-key",
+    "BRIGHTDATA_API_KEY": "secret-brightdata-key",
+    "BRIGHTDATA_ZONE": "secret-zone",
+    "IRL_EVENTS_DIGEST_STORAGE_ROOT": "s3://secret-bucket/digest",
+    "IRL_EVENTS_DIGEST_DATABASE_URL": "postgresql+psycopg://writer:secret-password@secret-host/db",
+    "STORAGE_S3_ENDPOINT_URL": "https://secret-project.example/s3",
+    "STORAGE_S3_REGION": "secret-region",
+    "STORAGE_S3_ACCESS_KEY_ID": "secret-access-key-id",
+    "STORAGE_S3_SECRET_ACCESS_KEY": "secret-access-key",
+}
+EMAIL_SECRETS = {
+    "AGENTMAIL_API_KEY": "secret-agentmail-key",
+    "AGENTMAIL_INBOX": "secret-sender@example.com",
+    RECIPIENT_VAR: "secret-reader@example.com",
+}
+ALL_SECRETS = SECRETS | EMAIL_SECRETS
+
+
+@pytest.fixture
+def scheduled(tmp_path, monkeypatch: pytest.MonkeyPatch, web: Web, llm: LLM) -> Web:
+    """Every setting a scheduled run needs, with a temp folder and SQLite standing in for the
+    bucket and Postgres."""
+    monkeypatch.chdir(tmp_path)  # so no .env is loaded
+    for name, value in ALL_SECRETS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(context_module, "Storage", lambda root: Storage(tmp_path / "bucket"))
+    monkeypatch.setattr(
+        context_module, "Database", lambda url: Database(f"sqlite:///{tmp_path}/scheduled.db")
+    )
+    today = today_eastern().isoformat()
+    llm.rows[BY_NAME["bso"].url] = [row("Secret Gathering", today, location="Secret Hall")]
+    return web
+
+
+def assert_nothing_private(printed: str) -> None:
+    for value in ALL_SECRETS.values():
+        assert value not in printed
+    for text in ("secret", "Secret", "@example.com"):
+        assert text not in printed
+
+
+def output(capsys) -> str:
+    captured = capsys.readouterr()
+    return captured.out + captured.err
+
+
+def test_a_scheduled_run_saves_and_sends_and_prints_nothing_private(
+    scheduled: Web, sender: Sender, capsys, tmp_path
+) -> None:
+    assert main(["--scheduled"]) == 0
+
+    [sent] = sender.sent
+    assert "Secret Gathering" in sent.text
+    assert list((tmp_path / "bucket" / "digests").iterdir())
+    printed = output(capsys)
+    assert "Email: sent" in printed
+    assert_nothing_private(printed)
+
+
+@pytest.mark.parametrize("name", list(ALL_SECRETS))
+@pytest.mark.parametrize("value", [None, "  "])
+def test_a_missing_setting_stops_before_any_paid_call(
+    scheduled: Web, llm: LLM, sender: Sender, monkeypatch, capsys, tmp_path, name, value
+) -> None:
+    if value is None:
+        monkeypatch.delenv(name)
+    else:
+        monkeypatch.setenv(name, value)
+
+    assert main(["--scheduled"]) == 1
+
+    assert (scheduled.inputs, llm.calls, sender.sent) == ([], 0, [])
+    assert list(tmp_path.iterdir()) == []
+    printed = output(capsys)
+    assert name in printed
+    assert_nothing_private(printed)
+
+
+def test_every_missing_setting_is_named_at_once(scheduled: Web, monkeypatch, capsys) -> None:
+    for name in ALL_SECRETS:
+        monkeypatch.delenv(name)
+
+    assert main(["--scheduled"]) == 1
+
+    printed = output(capsys)
+    assert all(name in printed for name in ALL_SECRETS)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("IRL_EVENTS_DIGEST_STORAGE_ROOT", "data/storage/secret"),
+        ("IRL_EVENTS_DIGEST_DATABASE_URL", "sqlite:///data/db/secret.db"),
+    ],
+)
+def test_a_scheduled_run_refuses_to_save_locally(
+    scheduled: Web, monkeypatch, capsys, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    assert main(["--scheduled"]) == 1
+
+    assert scheduled.inputs == []
+    printed = output(capsys)
+    assert name in printed
+    assert_nothing_private(printed)
+
+
+def test_no_send_needs_no_email_settings(
+    scheduled: Web, sender: Sender, monkeypatch, capsys
+) -> None:
+    for name in EMAIL_SECRETS:
+        monkeypatch.delenv(name)
+
+    assert main(["--scheduled", "--no-send"]) == 0
+
+    assert sender.sent == []
+    assert "Email: not sent: sending is turned off" in output(capsys)
+
+
+def test_a_failed_send_fails_a_scheduled_run(scheduled: Web, sender: Sender, capsys) -> None:
+    sender.failure = "AgentMail rejected the key (HTTP 401)"
+
+    assert main(["--scheduled"]) == 1
+
+    printed = output(capsys)
+    assert "Email: not sent: AgentMail rejected the key (HTTP 401)" in printed
+    assert_nothing_private(printed)
+
+
+def test_a_bad_recipient_fails_a_scheduled_run(scheduled: Web, monkeypatch, capsys) -> None:
+    monkeypatch.setenv(RECIPIENT_VAR, "secret-a@example.com, secret-b@example.com")
+
+    assert main(["--scheduled"]) == 1
+
+    assert_nothing_private(output(capsys))
+
+
+def test_an_unread_calendar_does_not_fail_a_scheduled_run(
+    scheduled: Web, llm: LLM, monkeypatch, capsys
+) -> None:
+    url = BY_NAME["mit_museum"].url
+
+    def fetch(input):
+        if input.url != url:
+            return scheduled(input)
+        failure = f"refused by {SECRETS['STORAGE_S3_ENDPOINT_URL']}"
+        return Result(
+            output=WebScraperOutput(ok=False, url=url, failures=[failure]), metrics=Metrics()
+        )
+
+    monkeypatch.setattr(reading_module, "web_scraper", fetch)
+
+    assert main(["--scheduled"]) == 0
+
+    printed = output(capsys)
+    assert f"MIT Museum: scraping failed ({url})" in printed
+    assert_nothing_private(printed)
+
+
+def test_a_crash_is_named_without_its_message(scheduled: Web, monkeypatch, capsys) -> None:
+    def refuse(url):
+        raise RuntimeError(f"could not connect to {url}")
+
+    monkeypatch.setattr(context_module, "Database", refuse)
+
+    assert main(["--scheduled"]) == 1
+
+    printed = output(capsys)
+    assert "Failed: RuntimeError" in printed
+    assert "'export'" in printed
+    assert_nothing_private(printed)
+
+
+def test_library_logs_and_warnings_are_not_printed(
+    scheduled: Web, monkeypatch, capsys, caplog
+) -> None:
+    def chatty(input):
+        logging.getLogger("some.library").error("secret %s", SECRETS["BRIGHTDATA_API_KEY"])
+        warnings.warn("secret value in a warning", stacklevel=1)
+        return scheduled(input)
+
+    monkeypatch.setattr(reading_module, "web_scraper", chatty)
+
+    with warnings.catch_warnings(record=True) as raised:
+        assert main(["--scheduled"]) == 0
+
+    assert (caplog.records, raised) == ([], [])
+    assert_nothing_private(output(capsys))
+    assert logging.getLogger("some.library").isEnabledFor(logging.ERROR)  # logging is restored
+
+
+def test_without_scheduled_a_run_stays_local_and_prints_as_before(
+    web: Web, llm: LLM, monkeypatch, capsys, tmp_path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in SECRETS:
+        monkeypatch.delenv(name, raising=False)
+    web.fail = {BY_NAME["mit_museum"].url}
+
+    assert main(["--no-send"]) == 0
+
+    printed = output(capsys)
+    assert f"scraping failed: {BY_NAME['mit_museum'].url}: crawl4ai: HTTP 404" in printed
+    assert "under data/storage/irl-events-digest" in printed
+    assert (tmp_path / "data/db/irl-events-digest/events.db").exists()
