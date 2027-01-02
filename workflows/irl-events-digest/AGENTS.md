@@ -14,9 +14,10 @@ uv run python -m irl_events_digest.digest             # from the workspace root:
 uv run python -m irl_events_digest.digest --no-send   # save only
 ```
 
-Needs the local browser (`uv run crawl4ai-setup`, once) and
-`OPENROUTER_API_KEY`. `use_unlocker` also needs the Bright Data
-settings in [`web_scraper`](../../components/web_scraper/README.md).
+Needs the local browser (`uv run crawl4ai-setup`, once) and `OPENROUTER_API_KEY`. `use_unlocker`
+is on by default and also needs the Bright Data settings in
+[`web_scraper`](../../components/web_scraper/AGENTS.md#dependencies). Without them, the calendars
+that need Bright Data are listed as unread.
 
 To email the digest, set these in `.env`:
 
@@ -44,17 +45,26 @@ command above uses the defaults, apart from `--no-send`.
   saves the page, and an `extract_<name>` node, which reads it. Only file paths and URLs pass
   between them.
 - LangGraph runs the graph in steps, so extraction starts only once every calendar is scraped.
-- Unread sites, as of 2026-12-24: Harvard Book Store (Cloudflare challenge), MIT Museum (429) and
-  Harvard FAS Science (Akamai block on every page tried). Nothing works around this.
-- `robots.txt`: Harvard Book Store disallows AI crawlers, and Harvard SEAS disallows the filtered
-  calendar URL used here. Check the terms of use before relying on either.
+- Blocked sites, as of 2026-12-31: Harvard Book Store (Cloudflare challenge) and MIT Museum (429)
+  block the local browser and are read through Bright Data. Harvard FAS Science is unread: its
+  events page is gone (before that, Akamai blocked every page tried). It stays in the list.
+- Harvard Book Store is unreliable through Bright Data: on 2026-12-31, 4 of 15 page requests failed
+  (2 timed out, 2 hit the bot protection), and successful ones often took 35-60 s. Fetches wait up
+  to 120 s. A failed page isn't retried until the next run, so its live test can fail.
+- Harvard Book Store shows one month at a time (`/events/<year>/<month>`). A window that runs into
+  the next month reads both pages, and the calendar is unread if either fails.
+- Cost: a full run was about $0.04 on 2026-12-31, mostly the model. Bright Data is $0.0015 a
+  request, for the pages the local browser can't read.
+- `robots.txt`: Harvard Book Store disallows AI crawlers and agents, and Harvard SEAS disallows the
+  filtered calendar URL used here. Check the terms of use before relying on either. The owner chose
+  to read Harvard Book Store anyway (issue #75).
 - In the `events` table, a title or time changed by the site, or read differently on a later day,
   adds a second row. Events are never removed, including cancelled ones.
 - Rows that failed validation or had low confidence go to `review_queue`, not `events`.
 
 ### Evals
 
-- `evals/calendars.py` holds the 8 calendars: page URL, "today" and the events to save. The pages
+- `evals/calendars.py` holds the 10 calendars: page URL, "today" and the events to save. The pages
   are in `evals/cases/`. `evals/scoring.py` matches and scores; `tests/unit/test_evals.py` tests both.
 - To add or change a calendar, read the events from the page yourself. Don't copy them from a run.
   This repo is public: leave out descriptions and contact details.
@@ -63,6 +73,8 @@ command above uses the defaults, apart from `--no-send`.
   were saved. In a week with no events, saving none scores 100% on `NoExtraEvents`.
 - An event saved twice lowers `NoDuplicates`, not `NoExtraEvents`.
 - The Harvard SEAS page is the workflow's fallback page, not its filtered one (see `robots.txt` above).
+- The Harvard Book Store and MIT Museum pages are written by hand, from what the live pages showed
+  on 2026-12-30.
 - A failed model call counts as a crashed case, not a low score.
 
 ## Reference
@@ -79,7 +91,7 @@ command above uses the defaults, apart from `--no-send`.
 | `database_url` | `str` | computed | SQLAlchemy URL for the events and review_queue tables. Default: $IRL_EVENTS_DIGEST_DATABASE_URL, else sqlite:///data/db/irl-events-digest/events.db. |
 | `model` | `str` | `'anthropic/claude-haiku-5.5'` | Claude model used for extraction |
 | `run_date` | `date` | computed | First day of the 7-day window. Default: today in America/New_York. |
-| `use_unlocker` | `bool` | `False` | Fall back to Bright Data when a page is blocked (paid; off by default). Never used for sources that refuse automated requests. |
+| `use_unlocker` | `bool` | `True` | Fall back to Bright Data when a page is blocked (paid; on by default). |
 | `send_email` | `bool` | `True` | Email the digest to $IRL_EVENTS_DIGEST_RECIPIENT; skipped when that is not set. Either way it is saved. |
 
 ### `digest` tables

@@ -10,13 +10,14 @@ from types import SimpleNamespace
 import pytest
 
 from irl_events_digest.digest.events import WINDOW_DAYS, clean_markdown, title_key
+from irl_events_digest.digest.reading import listing_pages
 from irl_events_digest.digest.sources import SOURCES
 
 EVALS = Path(__file__).parents[2] / "evals"
 scoring = SimpleNamespace(**runpy.run_path(str(EVALS / "scoring.py")))
 CALENDARS = runpy.run_path(str(EVALS / "calendars.py"))["CALENDARS"]
 
-UNREAD = {"harvard_book_store", "mit_museum", "harvard_fas"}  # refuse automated requests
+UNREAD = {"harvard_fas"}  # its events page is gone
 
 EXPECTED = [("jazz night", "2027-01-05 19:00"), ("jazz night", "2027-01-06 19:00")]
 HIKE = ("blue hills hike", "2027-01-07")
@@ -75,12 +76,13 @@ def test_scores(saved, expected, result) -> None:
 
 def test_one_calendar_per_source_that_needs_the_llm() -> None:
     needs_llm = {s.name for s in SOURCES if s.kind == "page"} - UNREAD
-    assert len(CALENDARS) == 8
+    assert len(CALENDARS) == 10
     assert {c.source for c in CALENDARS} == needs_llm
     by_name = {s.name: s for s in SOURCES}
     for calendar in CALENDARS:
         source = by_name[calendar.source]
-        assert calendar.url in (source.url, source.fallback_url)
+        urls = [url for _, url in listing_pages(source, calendar.run_date)]
+        assert calendar.url in (*urls, source.fallback_url)
 
 
 @pytest.mark.parametrize("calendar", CALENDARS, ids=lambda c: c.source)

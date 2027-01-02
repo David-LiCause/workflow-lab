@@ -1,8 +1,4 @@
-"""The calendars Digest reads. Each becomes a ``scrape_<name>`` and an ``extract_<name>`` node.
-
-``unlocker=False`` marks a site that refuses automated requests: Bright Data is never used to get
-around that, whatever ``use_unlocker`` says.
-"""
+"""The calendars Digest reads. Each becomes a ``scrape_<name>`` and an ``extract_<name>`` node."""
 
 from __future__ import annotations
 
@@ -23,7 +19,8 @@ class Source:
     fallback_url: str = ""  # read (as a page) when `url` fails
     extra_instructions: str = ""  # added to the LLM's instructions
     actions: tuple[PageAction, ...] = ()  # browser steps before the page is captured
-    unlocker: bool = True
+    monthly: bool = False  # one page per month, at <url>/<year>/<month>
+    may_be_empty: bool = False  # only some of its events are kept, so a page with none is read
     weekday_evenings_only: bool = False  # drop weekday events that start before 4 PM
 
     @property
@@ -41,7 +38,8 @@ SOURCES: tuple[Source, ...] = (
         "Harvard Book Store",
         "https://www.harvard.com/events",
         extra_instructions='Return only events in the "Harvard Science Book Talks" series.',
-        unlocker=False,
+        monthly=True,
+        may_be_empty=True,
     ),
     Source(
         "bso",
@@ -52,7 +50,6 @@ SOURCES: tuple[Source, ...] = (
         "mit_museum",
         "MIT Museum",
         "https://mitmuseum.mit.edu/programs/mit-museum-after-dark",
-        unlocker=False,
     ),
     Source("harvard_fas", "Harvard FAS Science", "https://science.fas.harvard.edu/calendar"),
     Source(

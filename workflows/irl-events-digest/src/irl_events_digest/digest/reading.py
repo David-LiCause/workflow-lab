@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 
 from components.metrics import Metrics
@@ -14,7 +15,7 @@ from components.web_scraper import PageAction, WebScraperInput, web_scraper
 from ..context import PROJECT, Context
 from ..models import Event, EventRow, ReviewItem
 from . import venture_lane
-from .events import clean_markdown, event_from_row
+from .events import WINDOW_DAYS, clean_markdown, event_from_row
 from .sources import Source
 from .state import SavedFile
 
@@ -22,6 +23,7 @@ PAGES_DIR = "pages"  # under the storage root
 CACHE_DIR = "cache/extract"
 MIN_CHARS = 500  # listing pages are short; the scraper's default (1500) is for full pages
 API_MIN_CHARS = 20  # an empty result is a short response
+TIMEOUT_S = 120.0  # Bright Data can take about a minute to get past a bot check
 USER_AGENT = f"{PROJECT} (personal research)"
 MAX_FETCHES = 4  # pages fetched at once, across all sources
 
@@ -40,12 +42,23 @@ class Reading:
     events: list[Event] = field(default_factory=list)  # every event found, before the window
     review: list[ReviewItem] = field(default_factory=list)
     metrics: list[Metrics] = field(default_factory=list)
-    empty_is_read: bool = False  # the API was asked for the window only
+    empty_is_read: bool = False  # finding no events doesn't make the source unread
+
+
+def listing_pages(source: Source, run_date: date) -> list[tuple[str, str]]:
+    """(file name, URL) of the pages that together list the window: for a monthly source, one for
+    each month the window touches; otherwise just its ``url``."""
+    if not source.monthly:
+        return [(source.name, source.url)]
+    end = run_date + timedelta(days=WINDOW_DAYS)
+    months = dict.fromkeys((day.year, day.month) for day in (run_date, end))
+    names = (source.name, f"{source.name}-next")
+    return [(name, f"{source.url}/{y}/{m}") for name, (y, m) in zip(names, months, strict=False)]
 
 
 def scrape_source(source: Source, context: Context, metrics: list[Metrics]) -> list[SavedFile]:
-    """Save ``source``'s page, or its API responses, and say where they are. Today's saved copies
-    are reused. Raises ``SourceError`` when nothing can be loaded."""
+    """Save ``source``'s pages, or its API responses, and say where they are. Today's saved copies
+    are reused. Raises ``SourceError`` when something needed can't be loaded."""
     if source.kind == "tribe_api":
         try:
             return _scrape_api(source, context, metrics)
@@ -57,7 +70,9 @@ def scrape_source(source: Source, context: Context, metrics: list[Metrics]) -> l
                 return [_scrape_page(source, context, metrics, fallback_page)]
             except SourceError as fallback:
                 raise SourceError(f"API: {exc}; page: {fallback}") from fallback
-    pages = [(source.name, source.url)]
+    pages = listing_pages(source, context.run_date)
+    if source.monthly:  # every month is needed
+        return [_scrape_page(source, context, metrics, [page]) for page in pages]
     if source.fallback_url:
         pages.append((f"{source.name}-fallback", source.fallback_url))
     return [_scrape_page(source, context, metrics, pages)]
@@ -73,10 +88,11 @@ def extract_source(
             _parse_api(source, context, file["path"], reading)
         else:
             _extract_page(source, context, file, reading)
+    if source.may_be_empty and not reading.review:  # rejected rows mean events may be missing
+        reading.empty_is_read = True
 
 
 def _fetch(
-    source: Source,
     url: str,
     context: Context,
     metrics: list[Metrics],
@@ -84,16 +100,16 @@ def _fetch(
     min_chars: int = MIN_CHARS,
     actions: tuple[PageAction, ...] = (),
 ) -> str:
-    use_unlocker = context.use_unlocker and source.unlocker
     with _fetch_slots:
         fetched = web_scraper(
             WebScraperInput(
                 url=url,
                 formats=["markdown"],
                 min_chars=min_chars,
+                timeout_s=TIMEOUT_S,
                 actions=list(actions),
                 user_agent=USER_AGENT,
-                backends=["crawl4ai", "brightdata"] if use_unlocker else ["crawl4ai"],
+                backends=["crawl4ai", "brightdata"] if context.use_unlocker else ["crawl4ai"],
             )
         )
     metrics.append(fetched.metrics)
@@ -113,7 +129,7 @@ def _scrape_api(source: Source, context: Context, metrics: list[Metrics]) -> lis
         if saved:
             body = context.storage.read_text(path)
         else:
-            body = _fetch(source, url, context, metrics, min_chars=API_MIN_CHARS)
+            body = _fetch(url, context, metrics, min_chars=API_MIN_CHARS)
         _, total_pages = venture_lane.parse_response(body)
         if not saved:
             context.storage.write_text(path, body)
@@ -154,9 +170,9 @@ def _scrape_page(
     failures = []
     for file in candidates:
         url = file["url"]
-        actions = source.actions if url == source.url else ()
+        actions = () if url == source.fallback_url else source.actions
         try:
-            markdown = _fetch(source, url, context, metrics, actions=actions)
+            markdown = _fetch(url, context, metrics, actions=actions)
         except SourceError as exc:
             failures.append(f"{url}: {exc}")
             continue
