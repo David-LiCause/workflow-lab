@@ -5,7 +5,8 @@
 Reads 12 Boston-area event calendars and saves the events of the next 7 days to the `events`
 table. **Digest** fetches each calendar (see `digest/sources.py`), has Claude extract the events
 (Venture Lane's JSON API is parsed in code), saves them, and emails them as today's events and
-the rest of the week, with calendar links and the calendars it couldn't read.
+the rest of the week, with calendar links and the calendars it couldn't read, saying whether
+scraping or extraction failed.
 
 ## Workflow steps
 
@@ -20,17 +21,29 @@ config:
 graph TD;
 	__start__([<p>__start__</p>]):::first
 	scrape_harvard_book_store(scrape_harvard_book_store)
+	extract_harvard_book_store(extract_harvard_book_store)
 	scrape_bso(scrape_bso)
+	extract_bso(extract_bso)
 	scrape_mit_museum(scrape_mit_museum)
+	extract_mit_museum(extract_mit_museum)
 	scrape_harvard_fas(scrape_harvard_fas)
+	extract_harvard_fas(extract_harvard_fas)
 	scrape_venture_lane(scrape_venture_lane)
+	extract_venture_lane(extract_venture_lane)
 	scrape_mit_open_learning(scrape_mit_open_learning)
+	extract_mit_open_learning(extract_mit_open_learning)
 	scrape_amc_boston(scrape_amc_boston)
+	extract_amc_boston(extract_amc_boston)
 	scrape_berkman_klein(scrape_berkman_klein)
+	extract_berkman_klein(extract_berkman_klein)
 	scrape_harvard_gazette(scrape_harvard_gazette)
+	extract_harvard_gazette(extract_harvard_gazette)
 	scrape_harvard_seas(scrape_harvard_seas)
+	extract_harvard_seas(extract_harvard_seas)
 	scrape_venture_cafe(scrape_venture_cafe)
+	extract_venture_cafe(extract_venture_cafe)
 	scrape_ai_tinkerers(scrape_ai_tinkerers)
+	extract_ai_tinkerers(extract_ai_tinkerers)
 	merge(merge)
 	render(render)
 	export(export)
@@ -49,20 +62,32 @@ graph TD;
 	__start__ --> scrape_venture_cafe;
 	__start__ --> scrape_venture_lane;
 	export --> send_email;
+	extract_ai_tinkerers --> merge;
+	extract_amc_boston --> merge;
+	extract_berkman_klein --> merge;
+	extract_bso --> merge;
+	extract_harvard_book_store --> merge;
+	extract_harvard_fas --> merge;
+	extract_harvard_gazette --> merge;
+	extract_harvard_seas --> merge;
+	extract_mit_museum --> merge;
+	extract_mit_open_learning --> merge;
+	extract_venture_cafe --> merge;
+	extract_venture_lane --> merge;
 	merge --> render;
 	render --> export;
-	scrape_ai_tinkerers --> merge;
-	scrape_amc_boston --> merge;
-	scrape_berkman_klein --> merge;
-	scrape_bso --> merge;
-	scrape_harvard_book_store --> merge;
-	scrape_harvard_fas --> merge;
-	scrape_harvard_gazette --> merge;
-	scrape_harvard_seas --> merge;
-	scrape_mit_museum --> merge;
-	scrape_mit_open_learning --> merge;
-	scrape_venture_cafe --> merge;
-	scrape_venture_lane --> merge;
+	scrape_ai_tinkerers --> extract_ai_tinkerers;
+	scrape_amc_boston --> extract_amc_boston;
+	scrape_berkman_klein --> extract_berkman_klein;
+	scrape_bso --> extract_bso;
+	scrape_harvard_book_store --> extract_harvard_book_store;
+	scrape_harvard_fas --> extract_harvard_fas;
+	scrape_harvard_gazette --> extract_harvard_gazette;
+	scrape_harvard_seas --> extract_harvard_seas;
+	scrape_mit_museum --> extract_mit_museum;
+	scrape_mit_open_learning --> extract_mit_open_learning;
+	scrape_venture_cafe --> extract_venture_cafe;
+	scrape_venture_lane --> extract_venture_lane;
 	send_email --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
@@ -73,7 +98,8 @@ graph TD;
 
 | Node | What it does | Components | Clients | Custom logic |
 | --- | --- | --- | --- | --- |
-| `scrape_*` (one per calendar) | Fetches the calendar and extracts its events for the next 7 days | [`web_scraper`](../../components/web_scraper/README.md), [`text_to_structured_data`](../../components/text_to_structured_data/README.md) | [`storage`](../../clients/storage/README.md), [`llm`](../../clients/llm/README.md) | Date window and evening filters; page cleanup; a parser for Venture Lane's JSON API, which skips the LLM |
+| `scrape_*` (one per calendar) | Fetches the calendar's page, or reuses today's saved copy, and saves it | [`web_scraper`](../../components/web_scraper/README.md) | [`storage`](../../clients/storage/README.md) | Page cleanup; a fallback page for some calendars |
+| `extract_*` (one per calendar) | Reads the saved page and keeps the events of the next 7 days. Fetches nothing, and does nothing if scraping failed | [`text_to_structured_data`](../../components/text_to_structured_data/README.md) | [`storage`](../../clients/storage/README.md), [`llm`](../../clients/llm/README.md) | Date window and evening filters; a parser for Venture Lane's JSON API, which skips the LLM |
 | `merge` | Joins the calendars' events, dropping repeats | – | – | All of it: matches on calendar, title and start time, and fills gaps from a repeat |
 | `render` | Builds the email | – | – | All of it: today and rest-of-week layout, calendar links, unread calendars |
 | `export` | Saves the digest, the events and the rows that need review | – | [`storage`](../../clients/storage/README.md), [`database`](../../clients/database/README.md) | Keeps an event's first-seen date |

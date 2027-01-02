@@ -2,7 +2,7 @@
 
 The calendars and their known answers are in ``calendars.py``, and how a saved event is matched to
 a known one is in ``scoring.py``. Each page is saved as that source's page for the run date, so
-nothing is fetched; the real model extracts.
+the scrape step reuses it and nothing is fetched; the extract step uses the real model.
 Run: `uv run --with pydantic-evals python workflows/irl-events-digest/evals/eval_digest.py`
 Needs OPENROUTER_API_KEY in .env.
 """
@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).parent))  # `make evals` doesn't add this 
 import scoring  # noqa: E402
 from calendars import CALENDARS, Calendar  # noqa: E402
 
-NO_EVENTS = "no events found on the page"  # the reason the workflow gives
+NO_EVENTS = "extraction failed: no events found on the page"  # the reason the workflow gives
 
 
 def _score(value: float | None) -> float | dict:

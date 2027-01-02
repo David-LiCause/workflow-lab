@@ -16,12 +16,18 @@ class SourceStatus(TypedDict):
     url: str
 
 
+class SavedFile(TypedDict):
+    path: str  # under the storage root
+    url: str  # where it was fetched from
+
+
 def merge_dicts(left: dict | None, right: dict | None) -> dict:
     return {**(left or {}), **(right or {})}
 
 
 class DigestState(TypedDict, total=False):
     # Source nodes run in parallel, so everything they write has a reducer that combines.
+    pages: Annotated[dict[str, list[SavedFile]], merge_dicts]  # from scrape; [] if it failed
     source_events: Annotated[dict[str, list[Event]], merge_dicts]  # source name -> in window
     sources: Annotated[dict[str, SourceStatus], merge_dicts]  # source name -> read or unread
     review_queue: Annotated[list[ReviewItem], operator.add]

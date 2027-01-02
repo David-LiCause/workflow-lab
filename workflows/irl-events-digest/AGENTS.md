@@ -34,12 +34,16 @@ command above uses the defaults, apart from `--no-send`.
 
 - **Every run with sending on emails the digest**, including a rerun on the same day.
 - A rerun on the same day reuses the saved pages and cached extractions. To fetch a source again,
-  delete its file in `data/storage/irl-events-digest/pages/`.
+  delete its file in `data/storage/irl-events-digest/pages/`. To extract again without fetching,
+  delete `data/storage/irl-events-digest/cache/extract/`.
 - The digest is saved as `data/storage/irl-events-digest/digests/digest_<run_date>.html` and `.txt`.
 
 ## Notes
 
-- The calendars are listed in `digest/sources.py`; each becomes one `scrape_<name>` node.
+- The calendars are listed in `digest/sources.py`; each becomes a `scrape_<name>` node, which
+  saves the page, and an `extract_<name>` node, which reads it. Only file paths and URLs pass
+  between them.
+- LangGraph runs the graph in steps, so extraction starts only once every calendar is scraped.
 - Unread sites, as of 2026-12-24: Harvard Book Store (Cloudflare challenge), MIT Museum (429) and
   Harvard FAS Science (Akamai block on every page tried). Nothing works around this.
 - `robots.txt`: Harvard Book Store disallows AI crawlers, and Harvard SEAS disallows the filtered

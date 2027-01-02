@@ -4,12 +4,14 @@ a SQLite file. No network, keys or real LLM calls."""
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 import time as clock
 from datetime import UTC, date, datetime, time
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
 from clients.llm import BudgetExceededError
@@ -99,17 +101,21 @@ class Web:
 
 
 class LLM:
-    """Returns ``rows[url]`` for the page it is shown; one default row otherwise."""
+    """Returns ``rows[url]`` for the page it is shown; one default row otherwise. A page in
+    ``fail`` raises instead."""
 
     model = "fake"
 
     def __init__(self):
         self.rows: dict[str, list[dict]] = {}
+        self.fail: set[str] = set()
         self.calls = 0
 
     def complete_structured(self, messages, schema: type[BaseModel], *, usage=None):
         self.calls += 1
         url = messages[1].content.split("PAGE <")[1].split(">")[0]
+        if url in self.fail:
+            raise RuntimeError("model is down")
         replies = [
             {
                 "data_json": json.dumps(data),
@@ -148,9 +154,49 @@ def stored(context: Context) -> list[Event]:
     return context.database.read(EVENTS_TABLE, Event)
 
 
+def unread(state) -> list[str]:
+    return [name for name, status in state["sources"].items() if not status["read"]]
+
+
+def page_file(name: str, url: str, suffix: str = "md") -> dict:
+    return {"path": f"pages/{name}_{TODAY.isoformat()}.{suffix}", "url": url}
+
+
 def test_sources_are_the_twelve_listed() -> None:
     assert len(SOURCES) == 12
     assert len({s.name for s in SOURCES}) == 12
+
+
+def test_each_calendar_is_scraped_then_extracted_then_merged() -> None:
+    edges = {(e.source, e.target) for e in graph.get_graph().edges}
+    nodes_in_graph = set(graph.get_graph().nodes)
+
+    for source in SOURCES:
+        scrape, extract = f"scrape_{source.name}", f"extract_{source.name}"
+        assert {("__start__", scrape), (scrape, extract), (extract, "merge")} <= edges
+    assert len([n for n in nodes_in_graph if n.startswith("scrape_")]) == 12
+    assert len([n for n in nodes_in_graph if n.startswith("extract_")]) == 12
+
+
+def test_state_holds_where_pages_were_saved_not_what_is_on_them(context: Context) -> None:
+    state = graph.invoke({}, context=context)
+
+    assert state["pages"]["bso"] == [page_file("bso", BY_NAME["bso"].url)]
+    assert set(state["pages"]) == set(BY_NAME)
+    assert "PAGE <" not in json.dumps(state["pages"])
+
+
+def test_a_saved_page_is_extracted_again_without_fetching(context, web: Web, llm: LLM) -> None:
+    state = graph.invoke({}, context=context)
+    shutil.rmtree(f"{context.storage_root}/cache")
+    web.inputs.clear()
+    calls = llm.calls
+    llm.rows[BY_NAME["bso"].url] = [row("Read again")]
+
+    update = nodes.make_extract_node(BY_NAME["bso"])(state, Runtime(context=context))
+
+    assert (web.inputs, llm.calls) == ([], calls + 1)
+    assert [e.title for e in update["source_events"]["bso"]] == ["Read again"]
 
 
 @pytest.mark.parametrize(
@@ -241,6 +287,10 @@ def test_venture_lane_reads_every_page_of_the_window(context: Context, web: Web)
     assert [u.rsplit("page=", 1)[1] for u in urls] == ["1", "2"]
     assert "start_date=2026-12-24&end_date=2026-12-31" in urls[0]
     assert [e.title for e in state["source_events"]["venture_lane"]] == ["One", "Two"]
+    assert state["pages"]["venture_lane"] == [
+        {"path": f"pages/venture_lane-p{n}_2026-12-24.json", "url": url}
+        for n, url in enumerate(urls, start=1)
+    ]
 
 
 def test_venture_lane_with_nothing_in_the_window_is_read(context: Context, web: Web) -> None:
@@ -251,15 +301,39 @@ def test_venture_lane_with_nothing_in_the_window_is_read(context: Context, web: 
     assert state["sources"]["venture_lane"]["read"]
 
 
-def test_venture_lane_falls_back_to_the_page(context: Context, web: Web, llm: LLM) -> None:
-    web.fail = {"wp-json"}
+def test_venture_lane_json_is_parsed_without_the_llm(context: Context, llm: LLM) -> None:
+    state = graph.invoke({}, context=context)
+
+    assert unread(state) == []
+    assert [e.title for e in state["source_events"]["venture_lane"]] == ["Demo Night"]
+    assert llm.calls == len(SOURCES) - 1
+
+
+@pytest.mark.parametrize("problem", ["not fetched", "not parsed"])
+def test_venture_lane_falls_back_to_the_page(context, web: Web, problem: str) -> None:
+    if problem == "not fetched":
+        web.fail = {"wp-json"}
+    else:
+        web.api = ["```\n<html>Just a moment</html>\n```"]
+    fallback = BY_NAME["venture_lane"].fallback_url
 
     state = graph.invoke({}, context=context)
 
-    assert state["sources"]["venture_lane"]["read"]
-    assert [e.source_url for e in state["source_events"]["venture_lane"]] == [
-        BY_NAME["venture_lane"].fallback_url
-    ]
+    assert unread(state) == []
+    assert state["pages"]["venture_lane"] == [page_file("venture_lane-page", fallback)]
+    assert [e.source_url for e in state["source_events"]["venture_lane"]] == [fallback]
+    assert len({e.source for e in stored(context)}) == 12
+
+
+def test_venture_lane_with_neither_is_unread(context: Context, web: Web) -> None:
+    web.fail = {"wp-json", BY_NAME["venture_lane"].fallback_url}
+
+    state = graph.invoke({}, context=context)
+
+    reason = state["sources"]["venture_lane"]["reason"]
+    assert reason.startswith("scraping failed: API: crawl4ai: HTTP 404; page: ")
+    assert unread(state) == ["venture_lane"]
+    assert len({e.source for e in stored(context)}) == 11
 
 
 def test_seas_drops_weekday_daytime_events(context: Context, llm: LLM) -> None:
@@ -302,7 +376,7 @@ def test_a_page_with_no_events_is_unread(context: Context, llm: LLM) -> None:
 
     state = graph.invoke({}, context=context)
 
-    assert state["sources"]["bso"]["reason"] == "no events found on the page"
+    assert state["sources"]["bso"]["reason"] == "extraction failed: no events found on the page"
 
 
 def test_a_page_with_only_later_events_is_read(context: Context, llm: LLM) -> None:
@@ -314,13 +388,30 @@ def test_a_page_with_only_later_events_is_read(context: Context, llm: LLM) -> No
     assert state["source_events"]["bso"] == []
 
 
-def test_one_failing_source_is_unread_and_the_rest_are_saved(context, web: Web) -> None:
+def test_a_scraping_failure_is_named_and_the_rest_are_saved(context, web, llm: LLM) -> None:
     web.fail = {BY_NAME["mit_museum"].url}
 
     state = graph.invoke({}, context=context)
 
-    assert [n for n, s in state["sources"].items() if not s["read"]] == ["mit_museum"]
-    assert "HTTP 404" in state["errors"][0]
+    reason = f"scraping failed: {BY_NAME['mit_museum'].url}: crawl4ai: HTTP 404"
+    assert unread(state) == ["mit_museum"]
+    assert state["sources"]["mit_museum"]["reason"] == reason
+    assert state["errors"] == [f"MIT Museum: {reason}"]
+    assert state["pages"]["mit_museum"] == state["source_events"]["mit_museum"] == []
+    assert llm.calls == len(SOURCES) - 2  # not Venture Lane's JSON, nor the unsaved page
+    assert len({e.source for e in stored(context)}) == 11
+
+
+def test_an_extraction_failure_is_named_and_the_rest_are_saved(context, llm: LLM) -> None:
+    llm.fail = {BY_NAME["bso"].url}
+
+    state = graph.invoke({}, context=context)
+
+    reason = "extraction failed: RuntimeError: model is down"
+    assert unread(state) == ["bso"]
+    assert state["sources"]["bso"]["reason"] == reason
+    assert state["errors"] == [f"Boston Symphony Orchestra: {reason}"]
+    assert state["pages"]["bso"] == [page_file("bso", BY_NAME["bso"].url)]
     assert len({e.source for e in stored(context)}) == 11
 
 
